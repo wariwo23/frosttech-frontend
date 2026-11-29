@@ -22,7 +22,7 @@
 <section class="card"><h2>Bookkeeping control summary</h2><p class="muted">Only posted journal entries form the official ledger balances. Draft entries remain pending and are displayed separately below.</p><div id="metrics" class="grid"></div></section>
 <section class="card" id="journalPreparation"><h2>Prepare Journal Entry</h2><p class="muted">Finance Admin prepares and submits journals. Submission does not post to the ledger.</p><div id="prepareAccess" class="message">Checking access…</div><div id="journalForm" class="hidden"><p><label>Entry date <input id="entryDate" class="field" type="date"></label></p><p><label>Accounting period <select id="entryPeriod" class="field"></select></label></p><p><label>Description <input id="entryDescription" class="field" maxlength="240"></label></p><p><label>Source reference (optional) <input id="entryReference" class="field" maxlength="100"></label></p><div id="entryLines"></div><div class="toolbar"><button id="addLine" type="button" class="secondary">Add line</button><strong id="entryTotals">Debits ₦0.00 · Credits ₦0.00</strong></div><p><button id="submitJournal" type="button">Save and Submit for Review</button></p><p id="formMessage" class="message">At least two lines are required; total debits must equal total credits.</p></div></section>
 <section class="card"><h2>Super Administrator Review &amp; Posting</h2><p class="muted">Approval and posting are separate actions. Only posted journals enter official ledger reports.</p><div id="approvalAccess" class="message">Checking access…</div><div id="approvalQueue"></div><div id="confirmPanel" class="card hidden"><strong id="confirmText">Confirm action</strong><p class="toolbar"><button id="confirmYes" type="button">Confirm</button><button id="confirmNo" type="button" class="secondary">Cancel</button></p></div></section><section class="card" id="financialReports"><h2>Financial Reports</h2><p class="muted">Reports are calculated exclusively from posted journal entries. Draft, submitted, approved-but-unposted and rejected entries are excluded.</p><p><label>Reporting period <select id="reportPeriod" class="field"></select></label> <button id="runReports" type="button">Refresh Reports</button></p><div id="reportNotice" class="message">Reports have not yet been calculated.</div><h3>Trial Balance</h3><div id="trialBalance"></div><h3>Profit &amp; Loss</h3><div id="profitLoss"></div><h3>Balance Sheet</h3><div id="balanceSheet"></div><h3>Bank Cash Movement</h3><div id="cashFlow"></div></section><section class="card"><h2>Chart of Accounts</h2><div id="accounts"></div></section>
-<section class="card"><h2>Journal Register</h2><div id="journals"></div></section>
+<section class="card"><h2>Journal Register</h2><p class="muted">Search journal numbers, descriptions and references. Filter by workflow status and entry date. The register also shows who prepared, submitted, approved and posted each journal.</p><div class="grid"><label>Search<input id="journalSearch" class="field" type="search" placeholder="Entry number, description or reference"></label><label>Status<select id="journalStatusFilter" class="field"><option value="">All statuses</option><option value="draft">Draft</option><option value="submitted">Submitted</option><option value="approved">Approved</option><option value="posted">Posted</option><option value="rejected">Rejected</option></select></label><label>From date<input id="journalFromDate" class="field" type="date"></label><label>To date<input id="journalToDate" class="field" type="date"></label></div><p class="toolbar"><button id="clearJournalFilters" type="button" class="secondary">Clear Filters</button><span id="journalFilterCount" class="muted"></span></p><div id="journals"></div></section>
 <section class="card" id="generalLedgerSection"><h2>General Ledger</h2><p class="muted">Account-by-account posted transactions with opening balance, debit and credit movements, and closing balance. Unposted journals are excluded at database level.</p><div class="grid"><label>Account<select id="ledgerAccount" class="field"></select></label><label>From date<input id="ledgerFrom" class="field" type="date"></label><label>To date<input id="ledgerTo" class="field" type="date"></label></div><p><button id="runGeneralLedger" type="button">Refresh General Ledger</button></p><div id="ledgerSummary" class="message">Select an account to view its ledger.</div><div id="generalLedgerRows"></div></section>
 
 <section class="card" id="expenseRegisterSection"><h2>Expense Register</h2><p class="muted">Register an expense against its existing posted journal. This does not create or post another journal entry.</p><div id="expenseRegisterAccess" class="message">Register access is checked after sign-in.</div><div id="expenseRegisterForm" class="hidden"><p><label>Expense date <input id="expenseDate" class="field" type="date"></label></p><p><label>Payee <input id="expensePayee" class="field" maxlength="180"></label></p><p><label>Description <input id="expenseDescription" class="field" maxlength="240"></label></p><p><label>Posted journal <select id="expenseJournal" class="field"></select></label></p><p><label>Expense account <select id="expenseAccount" class="field"></select></label></p><p><label>Amount (₦) <input id="expenseAmount" class="field" type="number" min="0.01" step="0.01"></label></p><p><label>Payment method <input id="expensePaymentMethod" class="field" maxlength="80" placeholder="e.g. Bank transfer"></label></p><button id="saveExpenseRegister" type="button">Save Expense Register Record</button><p id="expenseRegisterMessage" class="message">Select the existing posted journal and match its expense line exactly.</p></div><div id="expenses"></div></section>
@@ -47,7 +47,7 @@ async function load(){
   const [accountResult,periodResult,journalResult,lineResult,expenseResult,loanResult,auditResult,ledgerResult]=await Promise.all([
    db.from("ft_bookkeeping_accounts").select("id,code,name,account_type,is_active").order("code"),
    db.from("ft_bookkeeping_periods").select("id,period_name,start_date,end_date,status").order("start_date",{ascending:false}),
-   db.from("ft_bookkeeping_journals").select("id,entry_number,entry_date,description,source_reference,status,created_at").order("entry_date",{ascending:false}),
+   db.from("ft_bookkeeping_journals").select("id,entry_number,entry_date,description,source_reference,status,created_at,prepared_by,submitted_at,approved_by,approved_at,posted_by,posted_at").order("entry_date",{ascending:false}),
    db.from("ft_bookkeeping_journal_lines").select("journal_id,account_id,line_description,debit,credit"),
    db.from("ft_bookkeeping_expenses").select("expense_date,payee,description,amount,status,payment_method").order("expense_date",{ascending:false}),
    db.from("ft_bookkeeping_shareholder_loans").select("lender_name,principal_amount,interest_rate,amount_repaid,repayment_terms,status,agreement_date").order("created_at",{ascending:false}),
@@ -66,8 +66,7 @@ async function load(){
   const metrics=$("metrics");metrics.replaceChildren();
   [["Active accounts",active.length],["Open accounting periods",periods.filter(p=>p.status==="open").length],["Draft journal entries",draft.length],["Posted journal entries",posted.length],["Rejected duplicate drafts",rejected.length],["Expense records",expenses.length],["Shareholder loan records",loans.length]].forEach(([label,value])=>{const m=el("div","metric");m.append(el("span","muted",label),el("strong","",String(value)));metrics.append(m);});
   const accountNames=new Map(accounts.map(a=>[a.id,a.code+" · "+a.name]));
-  const journalRows=journals.map(j=>{const detail=el("div","");detail.append(el("strong","",j.description));detail.append(el("div","muted",j.source_reference||"No source reference"));const journalLines=lines.filter(line=>line.journal_id===j.id);const list=el("ul","lineitems");let debit=0,credit=0;journalLines.forEach(line=>{debit+=Number(line.debit||0);credit+=Number(line.credit||0);list.append(el("li","",accountNames.get(line.account_id)+" · Dr "+money(line.debit)+" · Cr "+money(line.credit)+(line.line_description?" · "+line.line_description:"")));});detail.append(list);return [j.entry_number||"—",j.entry_date,detail,money(debit),money(credit),el("span","tag",j.status.toUpperCase())];});
-  renderTable($("journals"),["Entry No.","Date","Description / Account Lines","Total Debits","Total Credits","Status"],journalRows,"No journal entries.");
+  renderJournalRegister();
   renderTable($("expenses"),["Date","Payee","Description","Amount","Payment Method","Status"],expenses.map(e=>[e.expense_date,e.payee,e.description,money(e.amount),e.payment_method,e.status.toUpperCase()]),"No expense records.");
   renderTable($("loans"),["Lender","Principal","Interest","Repaid","Outstanding","Repayment Terms","Status"],loans.map(l=>[l.lender_name,money(l.principal_amount),Number(l.interest_rate).toFixed(2)+"%",money(l.amount_repaid),money(Number(l.principal_amount)-Number(l.amount_repaid)),l.repayment_terms,l.status.toUpperCase()]),"No shareholder loans recorded.");
   populateRegisterJournalOptions();
@@ -78,6 +77,41 @@ async function load(){
 }
 
 
+function renderJournalRegister(){
+ const query=($("journalSearch").value||"").trim().toLowerCase();
+ const status=$("journalStatusFilter").value,from=$("journalFromDate").value,to=$("journalToDate").value;
+ const root=$("journals");
+ if(from&&to&&from>to){$("journalFilterCount").textContent="Start date must not be later than end date.";root.replaceChildren();return;}
+ const filtered=journalsCache.filter(j=>{
+  const haystack=[j.entry_number,j.description,j.source_reference].join(" ").toLowerCase();
+  return (!query||haystack.includes(query))&&(!status||j.status===status)&&(!from||j.entry_date>=from)&&(!to||j.entry_date<=to);
+ });
+ $("journalFilterCount").textContent="Showing "+filtered.length+" of "+journalsCache.length+" journal entries";
+ const accountNames=new Map(accountsCache.map(a=>[a.id,a.code+" · "+a.name]));
+ const actorLabel=value=>value||"Not recorded";
+ const journalRows=filtered.map(j=>{
+  const detail=el("div","");
+  detail.append(el("strong","",j.description));
+  detail.append(el("div","muted",j.source_reference||"No source reference"));
+  const journalLines=linesCache.filter(line=>line.journal_id===j.id),list=el("ul","lineitems");
+  let debit=0,credit=0;
+  journalLines.forEach(line=>{debit+=Number(line.debit||0);credit+=Number(line.credit||0);list.append(el("li","",accountNames.get(line.account_id)+" · Dr "+money(line.debit)+" · Cr "+money(line.credit)+(line.line_description?" · "+line.line_description:"")));});
+  detail.append(list);
+  const history=el("div","muted");
+  history.append(el("strong","","Workflow history"));
+  [
+   ["Prepared by",actorLabel(j.prepared_by)],
+   ["Submitted",j.submitted_at?new Date(j.submitted_at).toLocaleString():"Not submitted"],
+   ["Approved by",actorLabel(j.approved_by)],
+   ["Approved",j.approved_at?new Date(j.approved_at).toLocaleString():"Not approved"],
+   ["Posted by",actorLabel(j.posted_by)],
+   ["Posted",j.posted_at?new Date(j.posted_at).toLocaleString():"Not posted"]
+  ].forEach(([label,value])=>history.append(el("div","",label+": "+value)));
+  detail.append(history);
+  return [j.entry_number||"—",j.entry_date,detail,money(debit),money(credit),el("span","tag",j.status.toUpperCase())];
+ });
+ renderTable(root,["Entry No.","Date","Description / Account Lines / Workflow History","Total Debits","Total Credits","Status"],journalRows,"No journal entries match these filters.");
+}
 function populateGeneralLedgerAccounts(){
  const select=$("ledgerAccount"),previous=select.value;select.replaceChildren();
  accountsCache.filter(a=>a.is_active).forEach(a=>{const o=el("option","",a.code+" · "+a.name);o.value=a.id;select.append(o);});
@@ -250,6 +284,8 @@ async function init(){
  }catch(error){showMessage(error.message||"Bookkeeping access verification failed.","error");}
 }
 $("refresh").addEventListener("click",load);
+["journalSearch","journalStatusFilter","journalFromDate","journalToDate"].forEach(id=>$(id).addEventListener(id==="journalSearch"?"input":"change",renderJournalRegister));
+$("clearJournalFilters").addEventListener("click",()=>{$("journalSearch").value="";$("journalStatusFilter").value="";$("journalFromDate").value="";$("journalToDate").value="";renderJournalRegister();});
 $("saveExpenseRegister").addEventListener("click",saveExpenseRegister);$("saveLoanRegister").addEventListener("click",saveLoanRegister);
 $("runReports").addEventListener("click",calculateReports);$("reportPeriod").addEventListener("change",calculateReports);$("runGeneralLedger").addEventListener("click",renderGeneralLedger);$("ledgerAccount").addEventListener("change",renderGeneralLedger);$("ledgerFrom").addEventListener("change",renderGeneralLedger);$("ledgerTo").addEventListener("change",renderGeneralLedger);
 $("addLine").addEventListener("click",addJournalLine);$("submitJournal").addEventListener("click",submitJournal);$("confirmYes").addEventListener("click",confirmJournalAction);$("confirmNo").addEventListener("click",()=>{$("confirmPanel").classList.add("hidden");pendingAction=null;});
