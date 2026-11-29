@@ -73,7 +73,7 @@ function groupPdfTextLines(items){
 function parseStatementTransactions(items){
  const lines=groupPdfTextLines(items);
  const headerIndex=lines.findIndex(l=>l.items.some(x=>/TXN\\s*DATE/i.test(x.str))&&l.items.some(x=>/^DEBIT$/i.test(x.str))&&l.items.some(x=>/^CREDIT$/i.test(x.str))&&l.items.some(x=>/^BALANCE$/i.test(x.str)));
- if(headerIndex<0)throw new Error("The statement transaction headings could not be identified. No transactions were imported.");
+ if(headerIndex<0)return [];
  const header=lines[headerIndex].items;
  const col={debit:null,credit:null,balance:null};
  for(const k of Object.keys(col)){const h=header.find(x=>new RegExp("^"+k+"$","i").test(x.str));if(h)col[k]=h.x+h.w/2}
