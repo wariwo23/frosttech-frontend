@@ -578,7 +578,7 @@ function renderFinancialReconciliations(){
  const bankById=new Map(bankAccountsCache.map(a=>[a.id,a])),docById=new Map(bankStatementDocsCache.map(d=>[d.id,d]));
  const tableRows=rows.map(r=>{
   const bank=bankById.get(r.bank_account_id),doc=docById.get(r.supporting_document_id),actions=el("div","toolbar");
-  if(r.status==="draft"&&canPrepare){const submit=el("button","","Submit for Approval");submit.type="button";submit.addEventListener("click",()=>submitReconciliation(r.id));actions.append(submit);}
+  if(r.status==="draft"&&canPrepare){if(r.supporting_document_id){const submit=el("button","","Submit for Approval");submit.type="button";submit.addEventListener("click",()=>submitReconciliation(r.id));actions.append(submit);}else actions.append(el("span","muted","Link a recorded bank statement before submission."));}
   if(r.status==="submitted"&&activeRole==="super_admin"){const approve=el("button","","Approve Reconciliation");approve.type="button";approve.addEventListener("click",()=>approveReconciliation(r.id));actions.append(approve);}
   if(!actions.childNodes.length)actions.append(el("span","muted",r.status==="approved"?"Approved · Locked":"No action available"));
   const variance=Number(r.difference||0);
@@ -602,6 +602,7 @@ async function saveReconciliationDraft(){
 }
 async function submitReconciliation(id){
  if(!canPrepare)return;
+ const record=reconciliationsCache.find(r=>r.id===id);if(!record||!record.supporting_document_id){$("reconciliationAccess").textContent="Submission blocked: link a recorded bank statement first.";return;}
  try{const {error}=await db.from("ft_bookkeeping_reconciliations").update({status:"submitted"}).eq("id",id).eq("status","draft");if(error)throw error;await load();}
  catch(e){$("reconciliationAccess").textContent="Submission failed: "+(e.message||"Unknown error");}
 }
