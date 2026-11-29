@@ -742,7 +742,7 @@ async function confirmJournalAction(){
    if(activeRole!=="super_admin")throw new Error("Only the Super Administrator may approve expense records.");
    const expense=expensesCache.find(item=>item.id===action.id);
    if(!expense||expense.status!=="submitted"||expense.prepared_by===activeUser.id)throw new Error("Expense is no longer eligible for independent approval.");
-   const {error}=await db.from("ft_bookkeeping_expenses").update({status:"approved",approved_by:activeUser.id,approved_at:new Date().toISOString()}).eq("id",action.id).eq("status","submitted");
+   const {error}=await db.from("ft_bookkeeping_expenses").update({status:"approved"}).eq("id",action.id).eq("status","submitted");
    if(error)throw error;
    $("approvalAccess").textContent="Expense approved. Its existing posted journal remains unchanged.";
   }else{
