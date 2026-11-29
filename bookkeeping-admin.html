@@ -59,7 +59,7 @@ async function load(){
    db.from("ft_bookkeeping_income").select("id,income_date,payer,description,account_id,amount,payment_method,bank_transaction_id,journal_id,status,recorded_by,created_at").order("income_date",{ascending:false}),
    db.from("ft_bookkeeping_receivables").select("id,invoice_date,due_date,customer_name,customer_reference,description,account_id,journal_id,invoice_amount,created_at").order("invoice_date",{ascending:false}),
    db.from("ft_bookkeeping_receivable_receipts").select("id,receivable_id,receipt_journal_id,payment_date,amount_applied,payment_method,notes,created_at").order("payment_date",{ascending:false}),
-   db.from("ft_supplier_invoices").select("id,supplier_invoice_number,supplier_name,invoice_date,due_date,approved_amount,currency_code,status,journal_id").order("invoice_date",{ascending:false}),
+   activeRole==="super_admin"?db.from("ft_supplier_invoices").select("id,supplier_invoice_number,supplier_name,invoice_date,due_date,approved_amount,currency_code,status,journal_id").order("invoice_date",{ascending:false}):Promise.resolve({data:[],error:null}),
    db.from("ft_bookkeeping_payables").select("id,supplier_invoice_id,journal_id,supplier_name,supplier_invoice_number,invoice_date,due_date,approved_amount,currency_code,created_at").order("invoice_date",{ascending:false}),
    db.from("ft_bookkeeping_payable_payments").select("id,payable_id,payment_journal_id,payment_date,amount_applied,payment_method,notes,created_at").order("payment_date",{ascending:false}),
    db.from("ft_bookkeeping_shareholder_loans").select("lender_name,principal_amount,interest_rate,amount_repaid,repayment_terms,status,agreement_date").order("created_at",{ascending:false}),
