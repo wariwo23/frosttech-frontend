@@ -212,7 +212,7 @@ function calculateReports(){
 function bankOpeningBalance(accountId){
  const doc=bankStatementDocsCache.find(d=>d.related_record_id===accountId&&d.document_type==="bank_statement"&&/opening balance/i.test(d.notes||""));
  if(!doc)return null;
- const match=(doc.notes||"").match(/opening balance\\s*[₦N]?\\s*([\\d,]+(?:\\.\\d{1,2})?)/i);
+ const match=(doc.notes||"").match(/opening balance\s*[₦N]?\s*([\d,]+(?:\.\d{1,2})?)/i);
  return match?Number(match[1].replaceAll(",","")):null;
 }
 function renderBankRegister(){
