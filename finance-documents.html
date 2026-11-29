@@ -62,8 +62,8 @@ async function extractStatementBalances(){
 
 
 let statementPreviewRows=[];
-function statementDateFromText(s){const m=String(s||"").match(/^(\\d{2})-(\\d{2})-(\\d{4})$/);return m?m[3]+"-"+m[2]+"-"+m[1]:null}
-function isStatementMoney(s){return /^\\d[\\d,]*\\.\\d{2}$/.test(String(s||"").trim())}
+function statementDateFromText(s){const m=String(s||"").match(/^(\d{2})-(\d{2})-(\d{4})$/);return m?m[3]+"-"+m[2]+"-"+m[1]:null}
+function isStatementMoney(s){return /^\d[\d,]*\.\d{2}$/.test(String(s||"").trim())}
 function groupPdfTextLines(items){
  const sorted=(items||[]).filter(x=>(x.str||"").trim()).map(x=>({str:x.str.trim(),x:Number(x.transform?.[4]||0),y:Number(x.transform?.[5]||0),w:Number(x.width||0)})).sort((a,b)=>b.y-a.y||a.x-b.x);
  const lines=[];
@@ -72,7 +72,7 @@ function groupPdfTextLines(items){
 }
 function parseStatementTransactions(items){
  const lines=groupPdfTextLines(items);
- const headerIndex=lines.findIndex(l=>l.items.some(x=>/TXN\\s*DATE/i.test(x.str))&&l.items.some(x=>/^DEBIT$/i.test(x.str))&&l.items.some(x=>/^CREDIT$/i.test(x.str))&&l.items.some(x=>/^BALANCE$/i.test(x.str)));
+ const headerIndex=lines.findIndex(l=>l.items.some(x=>/TXN\s*DATE/i.test(x.str))&&l.items.some(x=>/^DEBIT$/i.test(x.str))&&l.items.some(x=>/^CREDIT$/i.test(x.str))&&l.items.some(x=>/^BALANCE$/i.test(x.str)));
  if(headerIndex<0)return [];
  const header=lines[headerIndex].items;
  const col={debit:null,credit:null,balance:null};
@@ -80,14 +80,14 @@ function parseStatementTransactions(items){
  if(Object.values(col).some(v=>v===null))throw new Error("The statement debit, credit and balance columns could not be identified safely.");
  const starts=[];
  for(let i=headerIndex+1;i<lines.length;i++){
-  const dates=lines[i].items.filter(x=>x.x<140&&/^\\d{2}-\\d{2}-\\d{4}$/.test(x.str));
+  const dates=lines[i].items.filter(x=>x.x<140&&/^\d{2}-\d{2}-\d{4}$/.test(x.str));
   if(dates.length)starts.push({index:i,date:statementDateFromText(dates[0].str)});
-  if(lines[i].items.some(x=>/^(TOTAL\\s+(DEBIT|CREDIT)|DEB\\.?\\s+COUNT|CRED\\.?\\s+COUNT|DISCLAIMER)/i.test(x.str)))break;
+  if(lines[i].items.some(x=>/^(TOTAL\s+(DEBIT|CREDIT)|DEB\.?\s+COUNT|CRED\.?\s+COUNT|DISCLAIMER)/i.test(x.str)))break;
  }
  if(!starts.length)throw new Error("No dated transaction rows were detected in this PDF. Scanned PDFs and image-only statements are not supported.");
  const rows=[];
  for(let n=0;n<starts.length;n++){
-  const start=starts[n].index,end=n+1<starts.length?starts[n+1].index:lines.findIndex((l,i)=>i>start&&l.items.some(x=>/^(TOTAL\\s+(DEBIT|CREDIT)|DEB\\.?\\s+COUNT|CRED\\.?\\s+COUNT|DISCLAIMER)/i.test(x.str)))>-1?lines.findIndex((l,i)=>i>start&&l.items.some(x=>/^(TOTAL\\s+(DEBIT|CREDIT)|DEB\\.?\\s+COUNT|CRED\\.?\\s+COUNT|DISCLAIMER)/i.test(x.str))):lines.length;
+  const start=starts[n].index,end=n+1<starts.length?starts[n+1].index:lines.findIndex((l,i)=>i>start&&l.items.some(x=>/^(TOTAL\s+(DEBIT|CREDIT)|DEB\.?\s+COUNT|CRED\.?\s+COUNT|DISCLAIMER)/i.test(x.str)))>-1?lines.findIndex((l,i)=>i>start&&l.items.some(x=>/^(TOTAL\s+(DEBIT|CREDIT)|DEB\.?\s+COUNT|CRED\.?\s+COUNT|DISCLAIMER)/i.test(x.str))):lines.length;
   const block=lines.slice(start,end);
   const amounts={debit:0,credit:0};
   const descriptions=[];
@@ -97,16 +97,16 @@ function parseStatementTransactions(items){
     const nearest=Object.keys(col).sort((a,b)=>Math.abs(center-col[a])-Math.abs(center-col[b]))[0];
     if(nearest==="debit")amounts.debit+=Number(t.replace(/,/g,""));
     if(nearest==="credit")amounts.credit+=Number(t.replace(/,/g,""));
-   }else if(item.x>=135&&item.x<col.debit-18&&!/^\\d{2}-\\d{2}-\\d{4}$/.test(t)&&!/^TXN\\s*DATE|^VAL\\s*DATE|^REMARKS$/i.test(t)){
+   }else if(item.x>=135&&item.x<col.debit-18&&!/^\d{2}-\d{2}-\d{4}$/.test(t)&&!/^TXN\s*DATE|^VAL\s*DATE|^REMARKS$/i.test(t)){
     descriptions.push(t);
    }
   }
   if(n===0){
-   for(let i=headerIndex+1;i<start;i++)for(const item of lines[i].items){const t=item.str.trim();if(item.x>=135&&item.x<col.debit-18&&!isStatementMoney(t)&&!/^\\d{2}-\\d{2}-\\d{4}$/.test(t))descriptions.push(t)}
+   for(let i=headerIndex+1;i<start;i++)for(const item of lines[i].items){const t=item.str.trim();if(item.x>=135&&item.x<col.debit-18&&!isStatementMoney(t)&&!/^\d{2}-\d{2}-\d{4}$/.test(t))descriptions.push(t)}
   }
   if(!(amounts.debit>0||amounts.credit>0))continue;
   if(amounts.debit>0&&amounts.credit>0)throw new Error("A transaction row appears to contain both a debit and a credit. Review the statement manually; nothing was imported.");
-  const description=descriptions.join(" ").replace(/\\s+/g," ").trim();
+  const description=descriptions.join(" ").replace(/\s+/g," ").trim();
   if(!description)throw new Error("A transaction description could not be read safely. Nothing was imported.");
   rows.push({transaction_date:starts[n].date,description,debit:Number(amounts.debit.toFixed(2)),credit:Number(amounts.credit.toFixed(2)),reference:null,duplicate:false,include:true});
  }
