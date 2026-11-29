@@ -452,18 +452,14 @@ function renderExpenseRegister(){
   return [expense.expense_date,expense.payee,expense.description,account?account.code+" · "+account.name:"Unknown account",money(expense.amount),expense.payment_method||"—",journal?"#"+journal.entry_number+" · "+journal.status.toUpperCase():"No linked journal",bankLabel,(expense.status||"").toUpperCase(),expense.prepared_by||"Not recorded",expense.approved_by||"Not recorded",expense.approved_at?new Date(expense.approved_at).toLocaleString():"—",action];
  }),"No expense records match these filters.");
 }
-async function approveExpenseRecord(expenseId){
+function approveExpenseRecord(expenseId){
  if(activeRole!=="super_admin"){showMessage("Only the Super Administrator may approve expense records.","error");return;}
  const expense=expensesCache.find(item=>item.id===expenseId);
  if(!expense||expense.status!=="submitted"){showMessage("This expense is no longer awaiting approval. Refresh and review the register.","error");return;}
  if(expense.prepared_by===activeUser.id){showMessage("You cannot approve an expense you prepared.","error");return;}
- if(!window.confirm("Approve this submitted expense register record? The linked posted journal will not be changed."))return;
- try{
-  const {error}=await db.from("ft_bookkeeping_expenses").update({status:"approved",approved_by:activeUser.id,approved_at:new Date().toISOString()}).eq("id",expenseId).eq("status","submitted");
-  if(error)throw error;
-  showMessage("Expense approved. Its existing posted journal remains unchanged.","success");
-  await load();
- }catch(e){showMessage("Expense approval failed: "+(e.message||"Unknown error"),"error");}
+ pendingAction={kind:"expense",id:expenseId};
+ $("confirmText").textContent="Approve this submitted expense register record? Its existing posted journal will not be changed.";
+ $("confirmPanel").classList.remove("hidden");
 }
 async function saveExpenseRegister(){
  const journalId=$("expenseJournal").value,accountId=$("expenseAccount").value,amount=Number($("expenseAmount").value);
@@ -740,9 +736,21 @@ function renderApprovalQueue(){
 }
 function askStatus(id,status){pendingAction={id,status};$("confirmText").textContent=status==="approved"?"Confirm approval of this journal entry?":"Confirm posting? This will include the journal in official ledger balances and lock it against routine editing.";$("confirmPanel").classList.remove("hidden");}
 async function confirmJournalAction(){
- if(!pendingAction)return;const action=pendingAction; $("confirmYes").disabled=true;
- try{const {error}=await db.from("ft_bookkeeping_journals").update({status:action.status}).eq("id",action.id);if(error)throw error;$("approvalAccess").textContent=action.status==="approved"?"Journal approved. Posting is a separate step.":"Journal posted to the official ledger.";pendingAction=null;$("confirmPanel").classList.add("hidden");await load();}
- catch(e){$("approvalAccess").textContent="Action not completed: "+(e.message||"Unknown error");}
+ if(!pendingAction)return;const action=pendingAction;$("confirmYes").disabled=true;
+ try{
+  if(action.kind==="expense"){
+   if(activeRole!=="super_admin")throw new Error("Only the Super Administrator may approve expense records.");
+   const expense=expensesCache.find(item=>item.id===action.id);
+   if(!expense||expense.status!=="submitted"||expense.prepared_by===activeUser.id)throw new Error("Expense is no longer eligible for independent approval.");
+   const {error}=await db.from("ft_bookkeeping_expenses").update({status:"approved",approved_by:activeUser.id,approved_at:new Date().toISOString()}).eq("id",action.id).eq("status","submitted");
+   if(error)throw error;
+   $("approvalAccess").textContent="Expense approved. Its existing posted journal remains unchanged.";
+  }else{
+   const {error}=await db.from("ft_bookkeeping_journals").update({status:action.status}).eq("id",action.id);if(error)throw error;
+   $("approvalAccess").textContent=action.status==="approved"?"Journal approved. Posting is a separate step.":"Journal posted to the official ledger.";
+  }
+  pendingAction=null;$("confirmPanel").classList.add("hidden");await load();
+ }catch(e){$("approvalAccess").textContent="Action not completed: "+(e.message||"Unknown error");}
  finally{$("confirmYes").disabled=false;}
 }
 
