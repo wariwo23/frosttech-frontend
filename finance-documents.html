@@ -162,24 +162,37 @@ async function extractStatementTransactions(){
  finally{button.disabled=false;button.textContent="Extract transactions for review"}
 }
 async function importSelectedStatementTransactions(){
- const selected=statementPreviewRows.filter(x=>x.include),bankId=$("bankAccountLink").value;
- if(!selected.length){$("extractStatus").textContent="Select at least one transaction to import."; $("extractStatus").className="message error";return}
- if(!bankId){$("extractStatus").textContent="Select the bank account before importing."; $("extractStatus").className="message error";return}
- for(const r of selected)if(!r.transaction_date||!r.description||!Number.isFinite(r.debit)||!Number.isFinite(r.credit)||r.debit<0||r.credit<0||((r.debit>0)===(r.credit>0)))throw new Error("Each selected row must have a date, description and exactly one positive debit or credit amount.");
- const button=$("statementTransactionPreview").querySelector("button");button.disabled=true;button.textContent="Checking and importing…";
+ const status=$("extractStatus"),preview=$("statementTransactionPreview");
+ const button=preview?.querySelector("button");
  try{
-  const {data:existing,error:checkError}=await db.from("ft_bookkeeping_bank_transactions").select("transaction_date,debit,credit").eq("bank_account_id",bankId);if(checkError)throw checkError;
+  const selected=statementPreviewRows.filter(x=>x.include),bankId=$("bankAccountLink").value;
+  if(!selected.length)throw new Error("Select at least one transaction using the checkbox in the Import column.");
+  if(!bankId)throw new Error("Select the bank account before importing.");
+  for(const r of selected){
+   if(!r.transaction_date||!r.description||!Number.isFinite(r.debit)||!Number.isFinite(r.credit)||r.debit<0||r.credit<0||((r.debit>0)===(r.credit>0))){
+    throw new Error("A selected row is incomplete or invalid. Each row needs a date, description and exactly one positive debit or credit amount. Correct the row and try again.");
+   }
+  }
+  if(button){button.disabled=true;button.textContent="Checking and importing…"}
+  status.textContent="Checking selected transactions against the existing Bank Register…";status.className="message";
+  const {data:existing,error:checkError}=await db.from("ft_bookkeeping_bank_transactions").select("transaction_date,debit,credit").eq("bank_account_id",bankId);
+  if(checkError)throw checkError;
   const safe=selected.filter(r=>!(existing||[]).some(x=>x.transaction_date===r.transaction_date&&Number(x.debit)===r.debit&&Number(x.credit)===r.credit));
   if(!safe.length)throw new Error("All selected rows already have matching date and amount records in the Bank Register. No duplicates were added.");
   const payload=safe.map(r=>({bank_account_id:bankId,transaction_date:r.transaction_date,description:r.description,reference:r.reference,debit:r.debit,credit:r.credit,source:"statement_import",created_by:user.id}));
   const {data,error}=await db.from("ft_bookkeeping_bank_transactions").insert(payload).select("id");
   if(error)throw error;
-  const {data:updated,error:refreshError}=await db.from("ft_bookkeeping_bank_transactions").select("id,transaction_date,debit,credit,description").eq("bank_account_id",bankId);if(refreshError)throw refreshError;
+  const {data:updated,error:refreshError}=await db.from("ft_bookkeeping_bank_transactions").select("id,transaction_date,debit,credit,description").eq("bank_account_id",bankId);
+  if(refreshError)throw refreshError;
   renderStatementTransactionPreview(updated||[]);
-  $("extractStatus").textContent=(data||[]).length+" new transaction(s) imported into the existing Bank Register. No journal entries were created and no existing transactions were changed.";
-  $("extractStatus").className="message success";
- }catch(err){$("extractStatus").textContent=err.message||"Import failed. No duplicate records were intentionally added."; $("extractStatus").className="message error"}
- finally{button.disabled=false;button.textContent="Import selected transactions"}
+  status.textContent=(data||[]).length+" new transaction(s) imported into the existing Bank Register. No journal entries were created and no existing transactions were changed.";
+  status.className="message success";
+ }catch(err){
+  status.textContent=err?.message||"Import failed. No successful import was confirmed.";
+  status.className="message error";
+ }finally{
+  if(button){button.disabled=false;button.textContent="Import selected transactions"}
+ }
 }
 
 async function loadBankAccountOptions(){const {data,error}=await db.from("ft_bookkeeping_bank_accounts").select("id,account_name,bank_name,account_number_last4,is_active").eq("is_active",true).order("bank_name");if(error)throw error;const select=$("bankAccountLink");select.replaceChildren();const p=document.createElement("option");p.value="";p.textContent="Select bank account";select.append(p);for(const a of data||[]){const o=document.createElement("option");o.value=a.id;o.textContent=a.bank_name+" · "+a.account_name+" (••"+(a.account_number_last4||"----")+")";select.append(o)}}
