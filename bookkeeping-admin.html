@@ -18,6 +18,50 @@
 .bookkeeping-view{min-width:0}
 @media(max-width:420px){.bookkeeping-tiles{gap:9px}.bookkeeping-tile{min-height:104px;padding:12px 8px}.bookkeeping-tile span:last-child{font-size:14px}}
 
+
+/* FrostTech Rule 1 v2 — hard-copy and print-to-PDF layout */
+#printHeader{display:none}
+.print-controls{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+@media print{
+ @page{size:auto;margin:12mm}
+ html,body{background:#fff!important;color:#111!important;font:10pt Arial,sans-serif!important}
+ body{margin:0!important}
+ header,.print-controls,.toolbar,button,.bookkeeping-view-header button,.field,input,select,textarea,.message.error{display:none!important}
+ main{max-width:none!important;margin:0!important;padding:0!important}
+ #printHeader{display:block!important;border-bottom:2px solid #063b70;padding:0 0 10px;margin:0 0 14px}
+ #printHeader h1{font-size:17pt;margin:0 0 4px;color:#063b70}
+ #printHeader h2{font-size:12pt;margin:0 0 5px;color:#172333}
+ #printHeader p{font-size:9pt;margin:3px 0;color:#333}
+ #bookkeepingAccessSection{break-inside:avoid-page}
+ body.print-current #bookkeepingAccessSection{display:none!important}
+ body.print-dashboard #bookkeepingAccessSection,body.print-all #bookkeepingAccessSection{display:block!important}
+ #workspace{display:block!important}
+ #bookkeepingNavigation{display:block!important}
+ #bookkeepingDashboard{display:none!important}
+ body.print-dashboard #bookkeepingDashboard,body.print-all #bookkeepingDashboard{display:block!important}
+ #bookkeepingViewHeader{display:none!important}
+ #bookkeepingViews{display:block!important}
+ .bookkeeping-view{display:none!important}
+ body[data-print-view="overview"] #bookkeepingView_overview,
+ body[data-print-view="journals"] #bookkeepingView_journals,
+ body[data-print-view="reports"] #bookkeepingView_reports,
+ body[data-print-view="banking"] #bookkeepingView_banking,
+ body[data-print-view="registers"] #bookkeepingView_registers,
+ body[data-print-view="capital"] #bookkeepingView_capital{display:block!important}
+ body.print-dashboard #bookkeepingView_overview{display:block!important}
+ body.print-all .bookkeeping-view{display:block!important}
+ .card,.record{box-shadow:none!important;border:1px solid #cbd3dc!important;border-radius:0!important;margin:0 0 10px!important;padding:10px!important;break-inside:auto}
+ h2,h3{break-after:avoid-page;color:#063b70!important}
+ .tablewrap{overflow:visible!important}
+ table{width:100%!important;min-width:0!important;border-collapse:collapse!important;font-size:8pt!important}
+ thead{display:table-header-group!important}
+ tr{break-inside:avoid-page!important}
+ th,td{padding:5px!important;border:1px solid #9daab7!important;overflow-wrap:anywhere!important}
+ th{background:#edf3f8!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ .metric{border:1px solid #cbd3dc!important;break-inside:avoid-page}
+ a{color:#111!important;text-decoration:none!important}
+ .hidden{display:none!important}
+}
 </style>
 </head>
 <body>
@@ -28,7 +72,8 @@
 </header>
 <main>
 <section class="card hidden" id="bookkeepingLogin"><h2>Administrator Sign In Required</h2><p class="muted">Use the established FrostTech Finance Administration sign-in. Your existing session will carry into this workspace, and bookkeeping permissions will be checked separately.</p><p><a class="button" href="finance-admin.html">Continue to Finance Administrator Sign In</a></p></section>
-<section class="card"><h2>Bookkeeping access</h2><p id="accessStatus" class="message">Verifying your administrator session…</p><div id="identity" class="muted"></div><div id="documentPermission" class="muted"></div><div class="toolbar"><button id="refresh" type="button">Refresh Bookkeeping</button><button id="signOut" type="button" class="secondary">Sign Out</button></div></section>
+<section class="card"><h2>Bookkeeping access</h2><p id="accessStatus" class="message">Verifying your administrator session…</p><div id="identity" class="muted"></div><div id="documentPermission" class="muted"></div><div class="toolbar"><button id="refresh" type="button">Refresh Bookkeeping</button><button id="signOut" type="button" class="secondary">Sign Out</button></div><div class="print-controls"><button id="printDashboard" type="button" class="secondary">Print Access &amp; Dashboard</button><button id="printCurrent" type="button">Print Current Department</button><button id="printAll" type="button" class="secondary">Print All Bookkeeping Records</button></div></section>
+<section id="printHeader"><h1>FrostTech HVAC and Refrigeration</h1><h2 id="printDocumentTitle">Company Bookkeeping &amp; Financial Records</h2><p id="printPeriodLine">Accounting period: —</p><p id="printGeneratedLine">Printed: —</p><p id="printIdentityLine">Access identity: Authorised administrator</p></section>
 <div id="workspace" class="hidden">
 <div id="bookkeepingNavigation" class="bookkeeping-navigation">
   <div id="bookkeepingDashboard">
@@ -781,6 +826,7 @@ function setupBookkeepingNavigation(){
   dashboard.classList.toggle("hidden",group.id!=="overview");
   header.classList.toggle("hidden",group.id==="overview");
   title.textContent=group.title;
+  document.body.dataset.bookkeepingView=group.id;
   if(group.id==="overview")window.scrollTo({top:0,behavior:"smooth"});
   else $("bookkeepingNavigation").scrollIntoView({behavior:"smooth",block:"start"});
  }
@@ -788,6 +834,32 @@ function setupBookkeepingNavigation(){
  $("bookkeepingBack").addEventListener("click",()=>showView("overview"));
  showView("overview");
 }
+
+
+function bookkeepingPrintPeriod(){
+ const p=periodsCache.find(x=>x.id===$("reviewPeriod")?.value);
+ return p?p.period_name+" · "+p.start_date+" to "+p.end_date:"No accounting period selected";
+}
+function printBookkeeping(scope){
+ const role=activeRole?activeRole.replaceAll("_"," "):"Authorised administrator";
+ const view=document.body.dataset.bookkeepingView||"overview";
+ const labels={overview:"Overview & Period",journals:"Journals & Accounts",reports:"Financial Reports",banking:"Banking & Reconciliation",registers:"Financial Registers",capital:"Capital, Audit & Controls"};
+ document.body.classList.remove("print-dashboard","print-current","print-all");
+ document.body.classList.add("print-mode","print-"+scope);
+ document.body.dataset.printView=view;
+ $("printDocumentTitle").textContent=scope==="dashboard"?"Bookkeeping Access & Dashboard":scope==="all"?"Complete Bookkeeping Records":(labels[view]||"Bookkeeping Records");
+ $("printPeriodLine").textContent="Accounting period: "+bookkeepingPrintPeriod();
+ $("printGeneratedLine").textContent="Printed: "+new Date().toLocaleString("en-NG");
+ $("printIdentityLine").textContent="Access identity: "+(activeUser?.email||"Authorised administrator")+" · "+role;
+ const priorTitle=document.title;
+ document.title="FrostTech - "+$("printDocumentTitle").textContent;
+ window.print();
+ document.title=priorTitle;
+}
+window.addEventListener("afterprint",()=>{
+ document.body.classList.remove("print-mode","print-dashboard","print-current","print-all");
+ delete document.body.dataset.printView;
+});
 
 async function init(){
  try{
@@ -827,6 +899,9 @@ async function init(){
   if(canPrepare){addJournalLine();addJournalLine();}
  }catch(error){showMessage(error.message||"Bookkeeping access verification failed.","error");}
 }
+$("printDashboard").addEventListener("click",()=>printBookkeeping("dashboard"));
+$("printCurrent").addEventListener("click",()=>printBookkeeping("current"));
+$("printAll").addEventListener("click",()=>printBookkeeping("all"));
 $("refresh").addEventListener("click",load);
 ["journalSearch","journalStatusFilter","journalFromDate","journalToDate"].forEach(id=>$(id).addEventListener(id==="journalSearch"?"input":"change",renderJournalRegister));
 $("clearJournalFilters").addEventListener("click",()=>{$("journalSearch").value="";$("journalStatusFilter").value="";$("journalFromDate").value="";$("journalToDate").value="";renderJournalRegister();});
