@@ -6,7 +6,7 @@
 <main><section class="card"><h2>Upload Supporting Document</h2><p class="muted">Private Finance storage. PDF, JPEG and PNG only; maximum 10 MB. Files are restricted to authorised Finance administrators and Super Administrator.</p><p id="access" class="message">Checking administrator access…</p>
 <form id="uploadForm"><label for="docType">Document type</label><select id="docType" required><option value="bank_statement">Bank statement</option><option value="supplier_invoice">Supplier invoice</option><option value="supplier_payment_evidence">Supplier payment evidence</option><option value="tax_assessment">Tax assessment</option><option value="tax_remittance_evidence">Tax remittance evidence</option><option value="tax_certificate">Tax certificate</option><option value="expense_receipt">Expense receipt</option><option value="shareholder_loan_agreement">Shareholder loan agreement</option><option value="other">Other supporting document</option></select>
 <label for="file">Choose file</label><input id="file" type="file" accept="application/pdf,image/jpeg,image/png" required>
-<div id="statementExtractTools" hidden><button id="extractStatement" type="button">Extract balances from PDF</button><p id="extractStatus" class="message">For text-based PDF statements, FrostTech can attempt to read the opening and closing balances automatically. You must review the extracted figures before uploading.</p></div>
+<div id="statementExtractTools" hidden><button id="extractStatement" type="button">Extract balances from PDF</button><button id="extractTransactions" type="button">Extract transactions for review</button><p id="extractStatus" class="message">For text-based PDF statements, FrostTech can attempt to read the opening and closing balances automatically. You must review the extracted figures before uploading.</p><div id="statementTransactionPreview" hidden></div></div>
 <label for="docDate">Document date</label><input id="docDate" type="date">
 <label for="relatedTable">Related record type (optional)</label><select id="relatedTable"><option value="">Not linked</option><option value="frosttech_supplier_settlements">Supplier settlement</option><option value="frosttech_tax_assessments">Tax assessment</option><option value="frosttech_tax_remittances">Tax remittance</option><option value="ft_bookkeeping_journals">Bookkeeping journal</option><option value="ft_bookkeeping_expenses">Expense</option><option value="ft_bookkeeping_shareholder_loans">Shareholder loan</option><option value="ft_bookkeeping_bank_accounts">Bank account</option><option value="ft_bookkeeping_reconciliations">Bank reconciliation</option></select>
 <div id="manualRelatedIdWrap"><label for="relatedId">Related record UUID (optional)</label><input id="relatedId" placeholder="UUID"></div><div id="bankAccountLinkWrap" hidden><label for="bankAccountLink">Bank account</label><select id="bankAccountLink"><option value="">Select bank account</option></select></div>
@@ -60,6 +60,128 @@ async function extractStatementBalances(){
  finally{button.disabled=false;button.textContent="Extract balances from PDF";}
 }
 
+
+let statementPreviewRows=[];
+function statementDateFromText(s){const m=String(s||"").match(/^(\\d{2})-(\\d{2})-(\\d{4})$/);return m?m[3]+"-"+m[2]+"-"+m[1]:null}
+function isStatementMoney(s){return /^\\d[\\d,]*\\.\\d{2}$/.test(String(s||"").trim())}
+function groupPdfTextLines(items){
+ const sorted=(items||[]).filter(x=>(x.str||"").trim()).map(x=>({str:x.str.trim(),x:Number(x.transform?.[4]||0),y:Number(x.transform?.[5]||0),w:Number(x.width||0)})).sort((a,b)=>b.y-a.y||a.x-b.x);
+ const lines=[];
+ for(const item of sorted){let line=lines.find(l=>Math.abs(l.y-item.y)<=2.2);if(!line){line={y:item.y,items:[]};lines.push(line)}line.items.push(item)}
+ lines.sort((a,b)=>b.y-a.y);for(const l of lines)l.items.sort((a,b)=>a.x-b.x);return lines;
+}
+function parseStatementTransactions(items){
+ const lines=groupPdfTextLines(items);
+ const headerIndex=lines.findIndex(l=>l.items.some(x=>/TXN\\s*DATE/i.test(x.str))&&l.items.some(x=>/^DEBIT$/i.test(x.str))&&l.items.some(x=>/^CREDIT$/i.test(x.str))&&l.items.some(x=>/^BALANCE$/i.test(x.str)));
+ if(headerIndex<0)throw new Error("The statement transaction headings could not be identified. No transactions were imported.");
+ const header=lines[headerIndex].items;
+ const col={debit:null,credit:null,balance:null};
+ for(const k of Object.keys(col)){const h=header.find(x=>new RegExp("^"+k+"$","i").test(x.str));if(h)col[k]=h.x+h.w/2}
+ if(Object.values(col).some(v=>v===null))throw new Error("The statement debit, credit and balance columns could not be identified safely.");
+ const starts=[];
+ for(let i=headerIndex+1;i<lines.length;i++){
+  const dates=lines[i].items.filter(x=>x.x<140&&/^\\d{2}-\\d{2}-\\d{4}$/.test(x.str));
+  if(dates.length)starts.push({index:i,date:statementDateFromText(dates[0].str)});
+  if(lines[i].items.some(x=>/^(TOTAL\\s+(DEBIT|CREDIT)|DEB\\.?\\s+COUNT|CRED\\.?\\s+COUNT|DISCLAIMER)/i.test(x.str)))break;
+ }
+ if(!starts.length)throw new Error("No dated transaction rows were detected in this PDF. Scanned PDFs and image-only statements are not supported.");
+ const rows=[];
+ for(let n=0;n<starts.length;n++){
+  const start=starts[n].index,end=n+1<starts.length?starts[n+1].index:lines.findIndex((l,i)=>i>start&&l.items.some(x=>/^(TOTAL\\s+(DEBIT|CREDIT)|DEB\\.?\\s+COUNT|CRED\\.?\\s+COUNT|DISCLAIMER)/i.test(x.str)))>-1?lines.findIndex((l,i)=>i>start&&l.items.some(x=>/^(TOTAL\\s+(DEBIT|CREDIT)|DEB\\.?\\s+COUNT|CRED\\.?\\s+COUNT|DISCLAIMER)/i.test(x.str))):lines.length;
+  const block=lines.slice(start,end);
+  const amounts={debit:0,credit:0};
+  const descriptions=[];
+  for(const line of block)for(const item of line.items){
+   const t=item.str.trim(),center=item.x+item.w/2;
+   if(isStatementMoney(t)){
+    const nearest=Object.keys(col).sort((a,b)=>Math.abs(center-col[a])-Math.abs(center-col[b]))[0];
+    if(nearest==="debit")amounts.debit+=Number(t.replace(/,/g,""));
+    if(nearest==="credit")amounts.credit+=Number(t.replace(/,/g,""));
+   }else if(item.x>=135&&item.x<col.debit-18&&!/^\\d{2}-\\d{2}-\\d{4}$/.test(t)&&!/^TXN\\s*DATE|^VAL\\s*DATE|^REMARKS$/i.test(t)){
+    descriptions.push(t);
+   }
+  }
+  if(n===0){
+   for(let i=headerIndex+1;i<start;i++)for(const item of lines[i].items){const t=item.str.trim();if(item.x>=135&&item.x<col.debit-18&&!isStatementMoney(t)&&!/^\\d{2}-\\d{2}-\\d{4}$/.test(t))descriptions.push(t)}
+  }
+  if(!(amounts.debit>0||amounts.credit>0))continue;
+  if(amounts.debit>0&&amounts.credit>0)throw new Error("A transaction row appears to contain both a debit and a credit. Review the statement manually; nothing was imported.");
+  const description=descriptions.join(" ").replace(/\\s+/g," ").trim();
+  if(!description)throw new Error("A transaction description could not be read safely. Nothing was imported.");
+  rows.push({transaction_date:starts[n].date,description,debit:Number(amounts.debit.toFixed(2)),credit:Number(amounts.credit.toFixed(2)),reference:null,duplicate:false,include:true});
+ }
+ if(!rows.length)throw new Error("No complete debit or credit transaction rows could be extracted. Nothing was imported.");
+ return rows;
+}
+function moneyLabel(v){return "₦"+Number(v||0).toLocaleString("en-NG",{minimumFractionDigits:2,maximumFractionDigits:2})}
+function renderStatementTransactionPreview(existing){
+ const root=$("statementTransactionPreview");root.replaceChildren();root.hidden=false;
+ const title=document.createElement("h3");title.textContent="Extracted transactions — review before importing";root.append(title);
+ const note=document.createElement("p");note.className="message";note.textContent="Check every date, narration and amount. Possible matches already in the Bank Register are unchecked by default to prevent duplicate records. Nothing is imported until you select rows and press Import.";root.append(note);
+ const table=document.createElement("table");table.style.width="100%";table.style.borderCollapse="collapse";
+ const head=document.createElement("thead"),hr=document.createElement("tr");
+ ["Import","Date","Description / narration","Debit","Credit","Review status"].forEach(v=>{const th=document.createElement("th");th.textContent=v;th.style.textAlign="left";th.style.padding="8px";th.style.borderBottom="1px solid #ccd5df";hr.append(th)});head.append(hr);table.append(head);
+ const body=document.createElement("tbody");
+ statementPreviewRows.forEach((row,i)=>{
+  const matched=(existing||[]).find(x=>x.transaction_date===row.transaction_date&&Number(x.debit)===row.debit&&Number(x.credit)===row.credit);
+  row.duplicate=!!matched;row.existingId=matched?.id||null;if(row.duplicate)row.include=false;
+  const tr=document.createElement("tr");
+  const pick=document.createElement("input");pick.type="checkbox";pick.checked=!!row.include;pick.addEventListener("change",()=>row.include=pick.checked);
+  const td0=document.createElement("td");td0.append(pick);
+  const date=document.createElement("input");date.type="date";date.value=row.transaction_date;date.style.minWidth="130px";date.addEventListener("change",()=>row.transaction_date=date.value);
+  const td1=document.createElement("td");td1.append(date);
+  const desc=document.createElement("input");desc.type="text";desc.value=row.description;desc.style.minWidth="220px";desc.addEventListener("change",()=>row.description=desc.value.trim());
+  const td2=document.createElement("td");td2.append(desc);
+  const debit=document.createElement("input");debit.type="number";debit.min="0";debit.step="0.01";debit.value=row.debit.toFixed(2);debit.style.minWidth="110px";debit.addEventListener("change",()=>row.debit=Number(debit.value));
+  const td3=document.createElement("td");td3.append(debit);
+  const credit=document.createElement("input");credit.type="number";credit.min="0";credit.step="0.01";credit.value=row.credit.toFixed(2);credit.style.minWidth="110px";credit.addEventListener("change",()=>row.credit=Number(credit.value));
+  const td4=document.createElement("td");td4.append(credit);
+  const td5=document.createElement("td");td5.textContent=row.duplicate?"Possible duplicate — existing transaction on same date and amount":"New transaction — check before import";td5.style.color=row.duplicate?"#9a5b00":"#17663a";
+  [td0,td1,td2,td3,td4,td5].forEach(td=>{td.style.padding="8px";td.style.borderBottom="1px solid #e5eaf0";td.style.verticalAlign="top";tr.append(td)});body.append(tr);
+ });
+ table.append(body);root.append(table);
+ const importButton=document.createElement("button");importButton.type="button";importButton.textContent="Import selected transactions";importButton.addEventListener("click",importSelectedStatementTransactions);root.append(importButton);
+ const summary=document.createElement("p");summary.className="muted";summary.textContent=statementPreviewRows.length+" transaction(s) extracted · "+statementPreviewRows.filter(x=>x.duplicate).length+" possible existing match(es) · "+statementPreviewRows.filter(x=>x.include).length+" selected";root.append(summary);
+}
+async function extractStatementTransactions(){
+ const file=$("file").files[0],box=$("extractStatus"),button=$("extractTransactions"),bankId=$("bankAccountLink").value;
+ if(!file||file.type!=="application/pdf"){box.textContent="Choose a PDF bank statement first. Scanned-image OCR is not enabled.";box.className="message error";return}
+ if(!bankId){box.textContent="Select the bank account before extracting transactions.";box.className="message error";return}
+ if(!window.pdfjsLib){box.textContent="The PDF reading library did not load. Refresh the page or enter transactions manually.";box.className="message error";return}
+ button.disabled=true;button.textContent="Reading transactions…";
+ try{
+  window.pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+  const pdf=await window.pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise;let rows=[];
+  for(let p=1;p<=pdf.numPages;p++){const page=await pdf.getPage(p),content=await page.getTextContent();rows=rows.concat(parseStatementTransactions(content.items))}
+  const {data:existing,error}=await db.from("ft_bookkeeping_bank_transactions").select("id,transaction_date,debit,credit,description").eq("bank_account_id",bankId);
+  if(error)throw error;
+  statementPreviewRows=rows;renderStatementTransactionPreview(existing||[]);
+  box.textContent="Extracted "+rows.length+" transaction(s). Review and correct the rows below. Possible existing matches are unchecked; no records have been imported.";
+  box.className="message success";
+ }catch(err){$("statementTransactionPreview").hidden=true;box.textContent=err.message||"Could not extract statement transactions. No records were imported.";box.className="message error"}
+ finally{button.disabled=false;button.textContent="Extract transactions for review"}
+}
+async function importSelectedStatementTransactions(){
+ const selected=statementPreviewRows.filter(x=>x.include),bankId=$("bankAccountLink").value;
+ if(!selected.length){$("extractStatus").textContent="Select at least one transaction to import."; $("extractStatus").className="message error";return}
+ if(!bankId){$("extractStatus").textContent="Select the bank account before importing."; $("extractStatus").className="message error";return}
+ for(const r of selected)if(!r.transaction_date||!r.description||!Number.isFinite(r.debit)||!Number.isFinite(r.credit)||r.debit<0||r.credit<0||((r.debit>0)===(r.credit>0)))throw new Error("Each selected row must have a date, description and exactly one positive debit or credit amount.");
+ const button=$("statementTransactionPreview").querySelector("button");button.disabled=true;button.textContent="Checking and importing…";
+ try{
+  const {data:existing,error:checkError}=await db.from("ft_bookkeeping_bank_transactions").select("transaction_date,debit,credit").eq("bank_account_id",bankId);if(checkError)throw checkError;
+  const safe=selected.filter(r=>!(existing||[]).some(x=>x.transaction_date===r.transaction_date&&Number(x.debit)===r.debit&&Number(x.credit)===r.credit));
+  if(!safe.length)throw new Error("All selected rows already have matching date and amount records in the Bank Register. No duplicates were added.");
+  const payload=safe.map(r=>({bank_account_id:bankId,transaction_date:r.transaction_date,description:r.description,reference:r.reference,debit:r.debit,credit:r.credit,source:"statement_import",created_by:user.id}));
+  const {data,error}=await db.from("ft_bookkeeping_bank_transactions").insert(payload).select("id");
+  if(error)throw error;
+  const {data:updated,error:refreshError}=await db.from("ft_bookkeeping_bank_transactions").select("id,transaction_date,debit,credit,description").eq("bank_account_id",bankId);if(refreshError)throw refreshError;
+  renderStatementTransactionPreview(updated||[]);
+  $("extractStatus").textContent=(data||[]).length+" new transaction(s) imported into the existing Bank Register. No journal entries were created and no existing transactions were changed.";
+  $("extractStatus").className="message success";
+ }catch(err){$("extractStatus").textContent=err.message||"Import failed. No duplicate records were intentionally added."; $("extractStatus").className="message error"}
+ finally{button.disabled=false;button.textContent="Import selected transactions"}
+}
+
 async function loadBankAccountOptions(){const {data,error}=await db.from("ft_bookkeeping_bank_accounts").select("id,account_name,bank_name,account_number_last4,is_active").eq("is_active",true).order("bank_name");if(error)throw error;const select=$("bankAccountLink");select.replaceChildren();const p=document.createElement("option");p.value="";p.textContent="Select bank account";select.append(p);for(const a of data||[]){const o=document.createElement("option");o.value=a.id;o.textContent=a.bank_name+" · "+a.account_name+" (••"+(a.account_number_last4||"----")+")";select.append(o)}}
 function syncRelatedRecordControl(){const statement=$("docType").value==="bank_statement";if(statement)$("relatedTable").value="ft_bookkeeping_bank_accounts";const bank=$("relatedTable").value==="ft_bookkeeping_bank_accounts";$("bankAccountLinkWrap").hidden=!bank;$("manualRelatedIdWrap").hidden=bank;$("statementBalancesWrap").hidden=!statement;$("statementOpeningBalance").required=statement;$("statementClosingBalance").required=statement;}
 async function load(){const {data,error}=await db.from("ft_bookkeeping_documents").select("id,document_type,document_name,storage_path,external_reference,document_date,related_table,related_record_id,statement_opening_balance,statement_closing_balance,created_at").order("created_at",{ascending:false}).limit(100);if(error)throw error;const root=$("records");root.replaceChildren();if(!data.length){root.textContent="No Finance documents registered.";return}for(const d of data){const box=document.createElement("div");box.className="record";const title=document.createElement("strong");title.textContent=d.document_name+" · "+d.document_type;const detail=document.createElement("p");detail.textContent="Date: "+(d.document_date||"—")+" · Reference: "+(d.external_reference||"—")+" · Linked: "+(d.related_table||"None")+" "+(d.related_record_id||"")+(d.document_type==="bank_statement"?" · Opening: ₦"+Number(d.statement_opening_balance||0).toLocaleString("en-NG",{minimumFractionDigits:2,maximumFractionDigits:2})+" · Closing: ₦"+Number(d.statement_closing_balance||0).toLocaleString("en-NG",{minimumFractionDigits:2,maximumFractionDigits:2}):"");const open=document.createElement("button");open.type="button";open.textContent="Open Private Document";open.onclick=async()=>{try{const {data,error}=await db.storage.from("finance-documents").createSignedUrl(d.storage_path,120);if(error)throw error;window.open(data.signedUrl,"_blank","noopener");}catch(e){status(e.message,"error")}};box.append(title,detail,open);root.append(box)}}
@@ -67,6 +189,7 @@ async function load(){const {data,error}=await db.from("ft_bookkeeping_documents
 $("uploadForm").addEventListener("submit",async e=>{e.preventDefault();const btn=$("submit"),file=$("file").files[0];if(!file)return;if(file.size>10485760){status("File exceeds the 10 MB limit.","error");return}if(!["application/pdf","image/jpeg","image/png"].includes(file.type)){status("Only PDF, JPEG and PNG files are accepted.","error");return}btn.disabled=true;btn.textContent="Uploading…";try{const isBankStatement=$("docType").value==="bank_statement";const opening=Number($("statementOpeningBalance").value),closing=Number($("statementClosingBalance").value);if(isBankStatement&&(!$("bankAccountLink").value||$("statementOpeningBalance").value===""||$("statementClosingBalance").value===""||!Number.isFinite(opening)||!Number.isFinite(closing)||opening<0||closing<0)){throw new Error("For a bank statement, select the bank account and enter non-negative opening and closing balances.")}const path="finance/"+user.id+"/"+crypto.randomUUID()+"_"+safeName(file.name);const {error:upError}=await db.storage.from("finance-documents").upload(path,file,{contentType:file.type,upsert:false});if(upError)throw upError;const relatedTable=$("relatedTable").value;const record={document_type:$("docType").value,document_name:file.name,storage_path:path,external_reference:$("externalRef").value.trim()||null,document_date:$("docDate").value||null,related_table:relatedTable||null,related_record_id:relatedTable==="ft_bookkeeping_bank_accounts"?$("bankAccountLink").value:($("relatedId").value.trim()||null),statement_opening_balance:isBankStatement?opening:null,statement_closing_balance:isBankStatement?closing:null,uploaded_by:user.id};const {error:dbError}=await db.from("ft_bookkeeping_documents").insert(record);if(dbError){await db.storage.from("finance-documents").remove([path]);throw dbError}status("Document uploaded and registered in private Finance storage.","success");$("uploadForm").reset();syncRelatedRecordControl();await load()}catch(err){status(err.message||"Document upload failed.","error")}finally{btn.disabled=false;btn.textContent="Upload and Register Document"}});
 $("file").addEventListener("change",()=>{$("statementExtractTools").hidden=!($("docType").value==="bank_statement"&&$("file").files[0]?.type==="application/pdf");});
 $("extractStatement").addEventListener("click",extractStatementBalances);
+$("extractTransactions").addEventListener("click",extractStatementTransactions);
 $("docType").addEventListener("change",()=>{$("statementExtractTools").hidden=!($("docType").value==="bank_statement"&&$("file").files[0]?.type==="application/pdf");});
 $("relatedTable").addEventListener("change",syncRelatedRecordControl);$("docType").addEventListener("change",()=>{if($("docType").value==="bank_statement")$("relatedTable").value="ft_bookkeeping_bank_accounts";syncRelatedRecordControl()});
 </script></body></html>
