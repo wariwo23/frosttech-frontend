@@ -117,31 +117,32 @@ function moneyLabel(v){return "₦"+Number(v||0).toLocaleString("en-NG",{minimum
 function renderStatementTransactionPreview(existing){
  const root=$("statementTransactionPreview");root.replaceChildren();root.hidden=false;
  const title=document.createElement("h3");title.textContent="Extracted transactions — review before importing";root.append(title);
- const note=document.createElement("p");note.className="message";note.textContent="Check every date, narration and amount. Possible matches already in the Bank Register are unchecked by default to prevent duplicate records. Nothing is imported until you select rows and press Import.";root.append(note);
+ const note=document.createElement("p");note.className="message";note.textContent="Transactions already found in the Bank Register are marked Already recorded and locked out of import. Only new transactions can be selected. Nothing is imported until you select new rows and press Import.";root.append(note);
  const table=document.createElement("table");table.style.width="100%";table.style.borderCollapse="collapse";
  const head=document.createElement("thead"),hr=document.createElement("tr");
  ["Import","Date","Description / narration","Debit","Credit","Review status"].forEach(v=>{const th=document.createElement("th");th.textContent=v;th.style.textAlign="left";th.style.padding="8px";th.style.borderBottom="1px solid #ccd5df";hr.append(th)});head.append(hr);table.append(head);
  const body=document.createElement("tbody");
- statementPreviewRows.forEach((row,i)=>{
+ statementPreviewRows.forEach(row=>{
   const matched=(existing||[]).find(x=>x.transaction_date===row.transaction_date&&Number(x.debit)===row.debit&&Number(x.credit)===row.credit);
   row.duplicate=!!matched;row.existingId=matched?.id||null;if(row.duplicate)row.include=false;
   const tr=document.createElement("tr");
-  const pick=document.createElement("input");pick.type="checkbox";pick.checked=!!row.include;pick.addEventListener("change",()=>row.include=pick.checked);
+  const pick=document.createElement("input");pick.type="checkbox";pick.checked=!!row.include;pick.disabled=row.duplicate;pick.addEventListener("change",()=>{row.include=pick.checked;summary.textContent=statementPreviewRows.length+" transaction(s) extracted · "+statementPreviewRows.filter(x=>x.duplicate).length+" already recorded · "+statementPreviewRows.filter(x=>x.include&&!x.duplicate).length+" selected for import"});
   const td0=document.createElement("td");td0.append(pick);
-  const date=document.createElement("input");date.type="date";date.value=row.transaction_date;date.style.minWidth="130px";date.addEventListener("change",()=>row.transaction_date=date.value);
+  const date=document.createElement("input");date.type="date";date.value=row.transaction_date;date.style.minWidth="130px";date.disabled=row.duplicate;date.addEventListener("change",()=>row.transaction_date=date.value);
   const td1=document.createElement("td");td1.append(date);
-  const desc=document.createElement("input");desc.type="text";desc.value=row.description;desc.style.minWidth="220px";desc.addEventListener("change",()=>row.description=desc.value.trim());
+  const desc=document.createElement("input");desc.type="text";desc.value=row.description;desc.style.minWidth="220px";desc.disabled=row.duplicate;desc.addEventListener("change",()=>row.description=desc.value.trim());
   const td2=document.createElement("td");td2.append(desc);
-  const debit=document.createElement("input");debit.type="number";debit.min="0";debit.step="0.01";debit.value=row.debit.toFixed(2);debit.style.minWidth="110px";debit.addEventListener("change",()=>row.debit=Number(debit.value));
+  const debit=document.createElement("input");debit.type="number";debit.min="0";debit.step="0.01";debit.value=row.debit.toFixed(2);debit.style.minWidth="110px";debit.disabled=row.duplicate;debit.addEventListener("change",()=>row.debit=Number(debit.value));
   const td3=document.createElement("td");td3.append(debit);
-  const credit=document.createElement("input");credit.type="number";credit.min="0";credit.step="0.01";credit.value=row.credit.toFixed(2);credit.style.minWidth="110px";credit.addEventListener("change",()=>row.credit=Number(credit.value));
+  const credit=document.createElement("input");credit.type="number";credit.min="0";credit.step="0.01";credit.value=row.credit.toFixed(2);credit.style.minWidth="110px";credit.disabled=row.duplicate;credit.addEventListener("change",()=>row.credit=Number(credit.value));
   const td4=document.createElement("td");td4.append(credit);
-  const td5=document.createElement("td");td5.textContent=row.duplicate?"Possible duplicate — existing transaction on same date and amount":"New transaction — check before import";td5.style.color=row.duplicate?"#9a5b00":"#17663a";
+  const td5=document.createElement("td");td5.textContent=row.duplicate?"Already recorded — excluded from import":"New transaction — review before import";td5.style.color=row.duplicate?"#64748b":"#17663a";
   [td0,td1,td2,td3,td4,td5].forEach(td=>{td.style.padding="8px";td.style.borderBottom="1px solid #e5eaf0";td.style.verticalAlign="top";tr.append(td)});body.append(tr);
  });
  table.append(body);root.append(table);
- const importButton=document.createElement("button");importButton.type="button";importButton.textContent="Import selected transactions";importButton.addEventListener("click",importSelectedStatementTransactions);root.append(importButton);
- const summary=document.createElement("p");summary.className="muted";summary.textContent=statementPreviewRows.length+" transaction(s) extracted · "+statementPreviewRows.filter(x=>x.duplicate).length+" possible existing match(es) · "+statementPreviewRows.filter(x=>x.include).length+" selected";root.append(summary);
+ const available=statementPreviewRows.filter(x=>!x.duplicate).length;
+ const importButton=document.createElement("button");importButton.type="button";importButton.textContent=available?"Import selected transactions":"No new transactions to import";importButton.disabled=available===0;importButton.addEventListener("click",importSelectedStatementTransactions);root.append(importButton);
+ const summary=document.createElement("p");summary.className="muted";summary.textContent=statementPreviewRows.length+" transaction(s) extracted · "+statementPreviewRows.filter(x=>x.duplicate).length+" already recorded · "+statementPreviewRows.filter(x=>x.include&&!x.duplicate).length+" selected for import";root.append(summary);
 }
 async function extractStatementTransactions(){
  const file=$("file").files[0],box=$("extractStatus"),button=$("extractTransactions"),bankId=$("bankAccountLink").value;
