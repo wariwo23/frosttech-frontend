@@ -6,6 +6,7 @@
 <main><section class="card"><h2>Upload Supporting Document</h2><p class="muted">Private Finance storage. PDF, JPEG and PNG only; maximum 10 MB. Files are restricted to authorised Finance administrators and Super Administrator.</p><p id="access" class="message">Checking administrator access…</p>
 <form id="uploadForm"><label for="docType">Document type</label><select id="docType" required><option value="bank_statement">Bank statement</option><option value="supplier_invoice">Supplier invoice</option><option value="supplier_payment_evidence">Supplier payment evidence</option><option value="tax_assessment">Tax assessment</option><option value="tax_remittance_evidence">Tax remittance evidence</option><option value="tax_certificate">Tax certificate</option><option value="expense_receipt">Expense receipt</option><option value="shareholder_loan_agreement">Shareholder loan agreement</option><option value="other">Other supporting document</option></select>
 <label for="file">Choose file</label><input id="file" type="file" accept="application/pdf,image/jpeg,image/png" required>
+<div id="statementExtractTools" hidden><button id="extractStatement" type="button">Extract balances from PDF</button><p id="extractStatus" class="message">For text-based PDF statements, FrostTech can attempt to read the opening and closing balances automatically. You must review the extracted figures before uploading.</p></div>
 <label for="docDate">Document date</label><input id="docDate" type="date">
 <label for="relatedTable">Related record type (optional)</label><select id="relatedTable"><option value="">Not linked</option><option value="frosttech_supplier_settlements">Supplier settlement</option><option value="frosttech_tax_assessments">Tax assessment</option><option value="frosttech_tax_remittances">Tax remittance</option><option value="ft_bookkeeping_journals">Bookkeeping journal</option><option value="ft_bookkeeping_expenses">Expense</option><option value="ft_bookkeeping_shareholder_loans">Shareholder loan</option><option value="ft_bookkeeping_bank_accounts">Bank account</option><option value="ft_bookkeeping_reconciliations">Bank reconciliation</option></select>
 <div id="manualRelatedIdWrap"><label for="relatedId">Related record UUID (optional)</label><input id="relatedId" placeholder="UUID"></div><div id="bankAccountLinkWrap" hidden><label for="bankAccountLink">Bank account</label><select id="bankAccountLink"><option value="">Select bank account</option></select></div>
@@ -13,14 +14,58 @@
 <div id="statementBalancesWrap" hidden><label for="statementOpeningBalance">Statement opening balance (₦)</label><input id="statementOpeningBalance" type="number" min="0" step="0.01" inputmode="decimal"><label for="statementClosingBalance">Statement closing balance (₦)</label><input id="statementClosingBalance" type="number" min="0" step="0.01" inputmode="decimal"></div>
 <button id="submit" type="submit">Upload and Register Document</button></form></section>
 <section class="card"><h2>Recent Finance Documents</h2><div id="records" class="muted">Loading documents…</div></section></main>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script>
 "use strict";const db=window.supabase.createClient("https://nftxptjpgidcsgtaltjn.supabase.co","sb_publishable_9b9QzhXqSJflCKDUc2sQnA_p4f0pblV");const $=x=>document.getElementById(x);let user=null;
 function status(t,c=""){const e=$("access");e.textContent=t;e.className="message "+c}
 function safeName(s){return s.normalize("NFKD").replace(/[^a-zA-Z0-9._-]+/g,"_").replace(/^_+|_+$/g,"").slice(-100)||"document"}
+function parseStatementAmount(text,labels){
+ const escaped=labels.map(x=>x.replace(/[.*+?^${}()|[\]\\]/g,"\\$&"));
+ const label=escaped.join("|");
+ const patterns=[
+  new RegExp("(?:^|[^a-z])(?:"+label+")(?:\\s+as\\s+at)?\\s*[:=\\-]?\\s*(?:(?:NGN|N|₦)\\s*)?([0-9][0-9,]*(?:\\.[0-9]{1,2})?)","i"),
+  new RegExp("([0-9][0-9,]*(?:\\.[0-9]{1,2})?)\\s*(?:"+label+")(?:\\b|$)","i")
+ ];
+ for(const re of patterns){const m=text.match(re);if(m){const raw=m[1].replace(/,/g,"");const n=Number(raw);if(Number.isFinite(n)&&n>=0)return n;}}
+ return null;
+}
+async function extractStatementBalances(){
+ const file=$("file").files[0],statusBox=$("extractStatus"),button=$("extractStatement");
+ if(!file||file.type!=="application/pdf"){statusBox.textContent="Choose a PDF bank statement first. Image and scanned-document OCR is not enabled yet.";statusBox.className="message error";return;}
+ if(!window.pdfjsLib){statusBox.textContent="The PDF reading library did not load. Refresh the page or enter the balances manually.";statusBox.className="message error";return;}
+ button.disabled=true;button.textContent="Reading PDF…";statusBox.className="message";statusBox.textContent="Reading the PDF text. Large statements may take a moment…";
+ try{
+  window.pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+  const bytes=await file.arrayBuffer(),pdf=await window.pdfjsLib.getDocument({data:bytes}).promise;
+  const pages=[];
+  for(let pageNo=1;pageNo<=pdf.numPages;pageNo++){
+   const page=await pdf.getPage(pageNo),content=await page.getTextContent();
+   pages.push(content.items.map(item=>item.str||"").join(" "));
+  }
+  const fullText=pages.join("\n").replace(/\s+/g," ").trim();
+  if(fullText.length<30)throw new Error("No readable text was found. This may be a scanned/image-only PDF; use the manual balance fields for now.");
+  const opening=parseStatementAmount(fullText,["opening balance","balance brought forward","balance b/f","brought forward"]);
+  const closing=parseStatementAmount(fullText,["closing balance","balance carried forward","balance c/f","carried forward"]);
+  if(opening!==null)$("statementOpeningBalance").value=opening.toFixed(2);
+  if(closing!==null)$("statementClosingBalance").value=closing.toFixed(2);
+  if(opening!==null&&closing!==null){
+   statusBox.textContent="FrostTech extracted both balances from the PDF text. Opening: ₦"+opening.toLocaleString("en-NG",{minimumFractionDigits:2,maximumFractionDigits:2})+" · Closing: ₦"+closing.toLocaleString("en-NG",{minimumFractionDigits:2,maximumFractionDigits:2})+". Please compare both figures with the statement before uploading.";
+   statusBox.className="message success";
+  }else{
+   const missing=[opening===null?"opening":"",closing===null?"closing":""].filter(Boolean).join(" and ");
+   statusBox.textContent="The PDF text was readable, but FrostTech could not confidently identify the "+missing+" balance. Any balance found has been filled in; enter the missing figure manually after checking the statement.";
+   statusBox.className="message error";
+  }
+ }catch(err){statusBox.textContent=err.message||"Could not read this PDF. You can still enter the balances manually.";statusBox.className="message error";}
+ finally{button.disabled=false;button.textContent="Extract balances from PDF";}
+}
+
 async function loadBankAccountOptions(){const {data,error}=await db.from("ft_bookkeeping_bank_accounts").select("id,account_name,bank_name,account_number_last4,is_active").eq("is_active",true).order("bank_name");if(error)throw error;const select=$("bankAccountLink");select.replaceChildren();const p=document.createElement("option");p.value="";p.textContent="Select bank account";select.append(p);for(const a of data||[]){const o=document.createElement("option");o.value=a.id;o.textContent=a.bank_name+" · "+a.account_name+" (••"+(a.account_number_last4||"----")+")";select.append(o)}}
 function syncRelatedRecordControl(){const statement=$("docType").value==="bank_statement";if(statement)$("relatedTable").value="ft_bookkeeping_bank_accounts";const bank=$("relatedTable").value==="ft_bookkeeping_bank_accounts";$("bankAccountLinkWrap").hidden=!bank;$("manualRelatedIdWrap").hidden=bank;$("statementBalancesWrap").hidden=!statement;$("statementOpeningBalance").required=statement;$("statementClosingBalance").required=statement;}
 async function load(){const {data,error}=await db.from("ft_bookkeeping_documents").select("id,document_type,document_name,storage_path,external_reference,document_date,related_table,related_record_id,statement_opening_balance,statement_closing_balance,created_at").order("created_at",{ascending:false}).limit(100);if(error)throw error;const root=$("records");root.replaceChildren();if(!data.length){root.textContent="No Finance documents registered.";return}for(const d of data){const box=document.createElement("div");box.className="record";const title=document.createElement("strong");title.textContent=d.document_name+" · "+d.document_type;const detail=document.createElement("p");detail.textContent="Date: "+(d.document_date||"—")+" · Reference: "+(d.external_reference||"—")+" · Linked: "+(d.related_table||"None")+" "+(d.related_record_id||"")+(d.document_type==="bank_statement"?" · Opening: ₦"+Number(d.statement_opening_balance||0).toLocaleString("en-NG",{minimumFractionDigits:2,maximumFractionDigits:2})+" · Closing: ₦"+Number(d.statement_closing_balance||0).toLocaleString("en-NG",{minimumFractionDigits:2,maximumFractionDigits:2}):"");const open=document.createElement("button");open.type="button";open.textContent="Open Private Document";open.onclick=async()=>{try{const {data,error}=await db.storage.from("finance-documents").createSignedUrl(d.storage_path,120);if(error)throw error;window.open(data.signedUrl,"_blank","noopener");}catch(e){status(e.message,"error")}};box.append(title,detail,open);root.append(box)}}
 (async()=>{try{const {data:{user:u},error}=await db.auth.getUser();if(error)throw error;if(!u)throw new Error("Sign in through Finance Administration first.");user=u;const {data:role,error:roleError}=await db.rpc("admin_get_my_role");if(roleError)throw roleError;if(!["finance_admin","super_admin"].includes(role))throw new Error("Finance Administrator or Super Administrator access required.");status("Access granted · "+u.email,"success");await loadBankAccountOptions();syncRelatedRecordControl();await load()}catch(e){status(e.message,"error");$("uploadForm").hidden=true;$("records").textContent="Authorised access is required to view Finance documents."}})();
 $("uploadForm").addEventListener("submit",async e=>{e.preventDefault();const btn=$("submit"),file=$("file").files[0];if(!file)return;if(file.size>10485760){status("File exceeds the 10 MB limit.","error");return}if(!["application/pdf","image/jpeg","image/png"].includes(file.type)){status("Only PDF, JPEG and PNG files are accepted.","error");return}btn.disabled=true;btn.textContent="Uploading…";try{const isBankStatement=$("docType").value==="bank_statement";const opening=Number($("statementOpeningBalance").value),closing=Number($("statementClosingBalance").value);if(isBankStatement&&(!$("bankAccountLink").value||$("statementOpeningBalance").value===""||$("statementClosingBalance").value===""||!Number.isFinite(opening)||!Number.isFinite(closing)||opening<0||closing<0)){throw new Error("For a bank statement, select the bank account and enter non-negative opening and closing balances.")}const path="finance/"+user.id+"/"+crypto.randomUUID()+"_"+safeName(file.name);const {error:upError}=await db.storage.from("finance-documents").upload(path,file,{contentType:file.type,upsert:false});if(upError)throw upError;const relatedTable=$("relatedTable").value;const record={document_type:$("docType").value,document_name:file.name,storage_path:path,external_reference:$("externalRef").value.trim()||null,document_date:$("docDate").value||null,related_table:relatedTable||null,related_record_id:relatedTable==="ft_bookkeeping_bank_accounts"?$("bankAccountLink").value:($("relatedId").value.trim()||null),statement_opening_balance:isBankStatement?opening:null,statement_closing_balance:isBankStatement?closing:null,uploaded_by:user.id};const {error:dbError}=await db.from("ft_bookkeeping_documents").insert(record);if(dbError){await db.storage.from("finance-documents").remove([path]);throw dbError}status("Document uploaded and registered in private Finance storage.","success");$("uploadForm").reset();syncRelatedRecordControl();await load()}catch(err){status(err.message||"Document upload failed.","error")}finally{btn.disabled=false;btn.textContent="Upload and Register Document"}});
+$("file").addEventListener("change",()=>{$("statementExtractTools").hidden=!($("docType").value==="bank_statement"&&$("file").files[0]?.type==="application/pdf");});
+$("extractStatement").addEventListener("click",extractStatementBalances);
+$("docType").addEventListener("change",()=>{$("statementExtractTools").hidden=!($("docType").value==="bank_statement"&&$("file").files[0]?.type==="application/pdf");});
 $("relatedTable").addEventListener("change",syncRelatedRecordControl);$("docType").addEventListener("change",()=>{if($("docType").value==="bank_statement")$("relatedTable").value="ft_bookkeeping_bank_accounts";syncRelatedRecordControl()});
 </script></body></html>
