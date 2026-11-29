@@ -76,8 +76,8 @@ async function load(){
    canReadReports?db.from("ft_bookkeeping_general_ledger").select("journal_id,entry_number,entry_date,journal_description,source_type,source_reference,journal_line_id,line_description,account_id,account_code,account_name,account_type,debit,credit,movement,running_balance").order("entry_date",{ascending:true}).order("entry_number",{ascending:true}):Promise.resolve({data:[],error:null}),
    db.from("ft_bookkeeping_bank_accounts").select("id,account_name,bank_name,account_number_last4,currency,ledger_account_id,is_active,created_at").order("created_at"),
    db.from("ft_bookkeeping_bank_transactions").select("id,bank_account_id,transaction_date,description,reference,debit,credit,source,matched_journal_line_id,created_at").order("transaction_date",{ascending:true}).order("created_at",{ascending:true}),
-   db.from("ft_bookkeeping_documents").select("id,document_name,document_date,related_record_id,statement_opening_balance,statement_closing_balance,document_type,storage_path").eq("document_type","bank_statement"),
-   db.from("ft_bookkeeping_reconciliations").select("id,bank_account_id,period_start,period_end,statement_closing_balance,ledger_closing_balance,difference,status,prepared_by,approved_by,approved_at,supporting_document_id,created_at").order("period_end",{ascending:false})
+   db.from("ft_bookkeeping_documents").select("id,document_name,document_date,related_record_id,statement_opening_balance,statement_closing_balance,document_type,storage_path,created_at").eq("document_type","bank_statement"),
+   db.from("ft_bookkeeping_reconciliations").select("id,bank_account_id,period_start,period_end,statement_opening_balance,ledger_opening_balance,opening_difference,statement_closing_balance,ledger_closing_balance,difference,status,prepared_by,approved_by,approved_at,supporting_document_id,created_at").order("period_end",{ascending:false})
   ]);
   for(const result of [accountResult,periodResult,journalResult,lineResult,expenseResult,incomeResult,receivableResult,receivableReceiptResult,supplierInvoiceResult,payableResult,payablePaymentResult,supplierSettlementResult,supplierSettlementPaymentResult,sourceSettlementResult,sourceDisbursementResult,loanResult,capitalResult,shareholdingResult,auditResult,ledgerResult,bankAccountResult,bankTransactionResult,reconciliationResult])if(result.error)throw result.error;
   const accounts=accountResult.data||[],periods=periodResult.data||[],journals=journalResult.data||[],lines=lineResult.data||[],expenses=expenseResult.data||[],incomes=incomeResult.data||[],receivables=receivableResult.data||[],receivableReceipts=receivableReceiptResult.data||[],supplierInvoices=supplierInvoiceResult.data||[],payables=payableResult.data||[],payablePayments=payablePaymentResult.data||[],supplierSettlements=supplierSettlementResult.data||[],supplierSettlementPayments=supplierSettlementPaymentResult.data||[],sourceSupplierSettlements=sourceSettlementResult.data||[],sourceSupplierDisbursements=sourceDisbursementResult.data||[],loans=loanResult.data||[],capital=capitalResult.data||[],shareholdings=shareholdingResult.data||[],audit=auditResult.data||[];generalLedgerCache=ledgerResult.data||[];
@@ -536,10 +536,9 @@ function calculateReports(){
 }
 
 function bankOpeningBalance(accountId){
- const doc=bankStatementDocsCache.find(d=>d.related_record_id===accountId&&d.document_type==="bank_statement"&&/opening balance/i.test(d.notes||""));
- if(!doc)return null;
- const match=(doc.notes||"").match(/opening balance\s*[₦N]?\s*([\d,]+(?:\.\d{1,2})?)/i);
- return match?Number(match[1].replaceAll(",","")):null;
+ const docs=bankStatementDocsCache.filter(d=>d.related_record_id===accountId&&d.document_type==="bank_statement"&&d.storage_path&&d.statement_opening_balance!==null&&d.statement_opening_balance!==undefined);
+ docs.sort((a,b)=>String(b.document_date||"").localeCompare(String(a.document_date||""))||String(b.created_at||"").localeCompare(String(a.created_at||"")));
+ return docs.length?Number(docs[0].statement_opening_balance):null;
 }
 function renderBankRegister(){
  const selected=$("bankAccountFilter").value||"",search=$("bankSearch").value.trim().toLowerCase(),from=$("bankFromDate").value,to=$("bankToDate").value;
@@ -582,9 +581,9 @@ function renderFinancialReconciliations(){
   if(r.status==="submitted"&&activeRole==="super_admin"){const approve=el("button","","Approve Reconciliation");approve.type="button";approve.addEventListener("click",()=>approveReconciliation(r.id));actions.append(approve);}
   if(!actions.childNodes.length)actions.append(el("span","muted",r.status==="approved"?"Approved · Locked":"No action available"));
   const variance=Number(r.difference||0);
-  return [bank?bank.bank_name+" · "+bank.account_name:"Bank account unavailable",r.period_start+" to "+r.period_end,money(doc?.statement_opening_balance),money(r.statement_closing_balance),money(r.ledger_closing_balance),money(variance),variance===0?"Balanced":"Difference identified",doc?doc.document_name:"No supporting statement",(r.status||"").toUpperCase(),r.prepared_by||"Not recorded",r.approved_by||"—",actions];
+  return [bank?bank.bank_name+" · "+bank.account_name:"Bank account unavailable",r.period_start+" to "+r.period_end,money(r.statement_opening_balance),money(r.ledger_opening_balance),money(r.opening_difference),money(r.statement_closing_balance),money(r.ledger_closing_balance),money(variance),variance===0?"Balanced":"Difference identified",doc?doc.document_name:"No supporting statement",(r.status||"").toUpperCase(),r.prepared_by||"Not recorded",r.approved_by||"—",actions];
  });
- renderTable($("reconciliationRows"),["Bank Account","Period","Statement Opening","Statement Closing","Ledger Closing","Variance","Result","Supporting Evidence","Status","Prepared By","Approved By","Action"],tableRows,"No financial reconciliation records have been prepared.");
+ renderTable($("reconciliationRows"),["Bank Account","Period","Statement Opening","Ledger Opening","Opening Variance","Statement Closing","Ledger Closing","Closing Variance","Result","Supporting Evidence","Status","Prepared By","Approved By","Action"],tableRows,"No financial reconciliation records have been prepared.");
 }
 async function saveReconciliationDraft(){
  const bankId=$("reconBankAccount").value,start=$("reconPeriodStart").value,end=$("reconPeriodEnd").value,docId=$("reconDocument").value,statement=bankStatementDocsCache.find(d=>d.id===docId),amount=Number(statement?.statement_closing_balance);
