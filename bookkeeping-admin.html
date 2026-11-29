@@ -341,7 +341,7 @@ function renderGeneralLedger(){
  if(!accountId){$("ledgerSummary").textContent="No active account is available.";renderTable($("generalLedgerRows"),[],[],"No ledger rows.");return;}
  if(from&&to&&from>to){$("ledgerSummary").textContent="The start date must not be later than the end date.";return;}
  const all=generalLedgerCache.filter(r=>r.account_id===accountId);
- const before=all.filter(r=>(!from||r.entry_date<from));
+ const before=from?all.filter(r=>r.entry_date<from):[];
  const opening=before.length?Number(before[before.length-1].running_balance):0;
  const visible=all.filter(r=>(!from||r.entry_date>=from)&&(!to||r.entry_date<=to));
  const closing=visible.length?Number(visible[visible.length-1].running_balance):opening;
