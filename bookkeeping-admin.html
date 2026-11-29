@@ -27,7 +27,7 @@
 
 <section class="card" id="bankRegisterSection"><h2>Bank Register</h2><p class="muted">Bank statement movements linked to their existing journal lines. Only transactions matched to posted journals affect the official running balance; unmatched or unposted items remain visible separately.</p><div class="grid"><label>Bank account<select id="bankAccountFilter" class="field"></select></label><label>Search<input id="bankSearch" class="field" type="search" placeholder="Description, reference or journal number"></label><label>From date<input id="bankFromDate" class="field" type="date"></label><label>To date<input id="bankToDate" class="field" type="date"></label></div><p class="toolbar"><button id="clearBankFilters" type="button" class="secondary">Clear Filters</button><span id="bankFilterCount" class="muted"></span></p><div id="bankSummary"></div><div id="bankTransactions"></div></section>
 <section class="card" id="expenseRegisterSection"><h2>Expense Register</h2><p class="muted">Register an expense against its existing posted journal. This does not create or post another journal entry.</p><div id="expenseRegisterAccess" class="message">Register access is checked after sign-in.</div><div id="expenseRegisterForm" class="hidden"><p><label>Expense date <input id="expenseDate" class="field" type="date"></label></p><p><label>Payee <input id="expensePayee" class="field" maxlength="180"></label></p><p><label>Description <input id="expenseDescription" class="field" maxlength="240"></label></p><p><label>Expense account <select id="expenseAccount" class="field"></select></label></p><p><label>Posted journal <select id="expenseJournal" class="field" disabled></select></label></p><p><label>Amount (₦) <input id="expenseAmount" class="field" type="number" min="0.01" step="0.01"></label></p><p><label>Payment method <input id="expensePaymentMethod" class="field" maxlength="80" placeholder="e.g. Bank transfer"></label></p><button id="saveExpenseRegister" type="button">Save Expense Register Record</button><p id="expenseRegisterMessage" class="message">Select the existing posted journal and match its expense line exactly.</p></div><div id="expenseRegisterSummary" class="grid"></div><div class="toolbar"><input id="expenseSearch" class="field" style="max-width:240px" placeholder="Search payee, description, journal or account"><select id="expenseStatusFilter" class="field" style="max-width:180px"><option value="">All statuses</option><option value="draft">Draft</option><option value="submitted">Submitted</option><option value="approved">Approved</option><option value="rejected">Rejected</option></select><label>From <input id="expenseFromDate" class="field" type="date"></label><label>To <input id="expenseToDate" class="field" type="date"></label><button id="clearExpenseFilters" type="button" class="secondary">Clear Filters</button></div><p id="expenseFilterCount" class="muted">Loading expense records…</p><div id="expenses"></div></section>
-<section class="card" id="loanRegisterSection"><h2>Shareholder Loan Register</h2><p class="muted">Record the shareholder loan against its existing posted journal. This does not create or post another journal entry.</p><div id="loanRegisterAccess" class="message">Super Administrator access is required.</div><div id="loanRegisterForm" class="hidden"><p><label>Lender name <input id="loanLender" class="field" maxlength="180"></label></p><p><label>Agreement date <input id="loanAgreementDate" class="field" type="date"></label></p><p><label>Posted loan journal <select id="loanJournal" class="field"></select></label></p><p><label>Principal amount (₦) <input id="loanPrincipal" class="field" type="number" min="0.01" step="0.01"></label></p><p><label>Interest rate (%) <input id="loanInterest" class="field" type="number" min="0" step="0.0001" value="0"></label></p><p><label>Repayment terms <textarea id="loanTerms" class="field" rows="3">Interest-free shareholder loan. Repayment only when FrostTech and the shareholder agree.</textarea></label></p><button id="saveLoanRegister" type="button">Save Shareholder Loan Record</button><p id="loanRegisterMessage" class="message">The principal must match the shareholder-loan credit in the selected posted journal.</p></div><div id="loans"></div></section>
+<section class="card" id="loanRegisterSection"><h2>Shareholder Loan Register</h2><p class="muted">Record the shareholder loan against its existing posted journal. This does not create or post another journal entry.</p><div id="loanRegisterAccess" class="message">Super Administrator access is required.</div><div id="loanRegisterForm" class="hidden"><p><label>Lender name <input id="loanLender" class="field" maxlength="180"></label></p><p><label>Agreement date <input id="loanAgreementDate" class="field" type="date"></label></p><p><label>Posted loan journal <select id="loanJournal" class="field"></select></label></p><p><label>Principal amount (₦) <input id="loanPrincipal" class="field" type="number" min="0.01" step="0.01"></label></p><p><label>Interest rate (%) <input id="loanInterest" class="field" type="number" min="0" max="0" step="0.0001" value="0" readonly></label></p><p><label>Repayment terms <textarea id="loanTerms" class="field" rows="3">Interest-free shareholder loan. Repayment only when FrostTech and the shareholder agree.</textarea></label></p><button id="saveLoanRegister" type="button">Save Shareholder Loan Record</button><p id="loanRegisterMessage" class="message">The principal must match the shareholder-loan credit in the selected posted journal.</p></div><div id="loans"></div></section>
 <section class="card" id="auditSection"><h2>Bookkeeping Audit Trail</h2><p class="muted">Changes to bookkeeping registers are recorded automatically. Audit entries cannot be edited or deleted through the application.</p><div id="auditRecords"></div></section>
 <section class="card"><h2>Financial reporting status</h2><p class="message">The opening journal entries are posted and form part of the official ledger. The Trial Balance, Profit &amp; Loss, Balance Sheet and Bank Cash Movement reports use posted journal entries only.</p></section>
 </div>
@@ -41,7 +41,7 @@ const money=v=>"₦"+Number(v||0).toLocaleString("en-NG",{minimumFractionDigits:
 function el(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;}
 function showMessage(message,kind){$("accessStatus").textContent=message;$("accessStatus").className="message "+(kind||"");}
 function renderTable(root,heads,rows,empty){root.replaceChildren();if(!rows.length){root.append(el("p","muted",empty));return;}const wrap=el("div","tablewrap"),t=el("table"),thead=el("thead"),hr=el("tr");heads.forEach(h=>hr.append(el("th","",h)));thead.append(hr);t.append(thead);const body=el("tbody");rows.forEach(row=>{const tr=el("tr");row.forEach(value=>{const td=el("td","");if(value instanceof Node)td.append(value);else td.textContent=value??"—";tr.append(td);});body.append(tr);});t.append(body);wrap.append(t);root.append(wrap);}
-let activeUser=null,activeRole=null,canPrepare=false,canReadReports=false,canManageDocuments=false,accountsCache=[],periodsCache=[],journalsCache=[],linesCache=[],expensesCache=[],generalLedgerCache=[],bankAccountsCache=[],bankTransactionsCache=[],bankStatementDocsCache=[],pendingAction=null;
+let activeUser=null,activeRole=null,canPrepare=false,canReadReports=false,canManageDocuments=false,accountsCache=[],periodsCache=[],journalsCache=[],linesCache=[],expensesCache=[],loansCache=[],generalLedgerCache=[],bankAccountsCache=[],bankTransactionsCache=[],bankStatementDocsCache=[],pendingAction=null;
 async function load(){
  $("refresh").disabled=true;showMessage("Loading company bookkeeping records…");
  try{
@@ -60,7 +60,7 @@ async function load(){
   ]);
   for(const result of [accountResult,periodResult,journalResult,lineResult,expenseResult,loanResult,auditResult,ledgerResult,bankAccountResult,bankTransactionResult])if(result.error)throw result.error;
   const accounts=accountResult.data||[],periods=periodResult.data||[],journals=journalResult.data||[],lines=lineResult.data||[],expenses=expenseResult.data||[],loans=loanResult.data||[],audit=auditResult.data||[];generalLedgerCache=ledgerResult.data||[];
-  accountsCache=accounts;periodsCache=periods;journalsCache=journals;linesCache=lines;expensesCache=expenses;bankAccountsCache=bankAccountResult.data||[];bankTransactionsCache=bankTransactionResult.data||[];bankStatementDocsCache=bankDocumentResult.error?[]:(bankDocumentResult.data||[]);
+  accountsCache=accounts;periodsCache=periods;journalsCache=journals;linesCache=lines;expensesCache=expenses;loansCache=loans;bankAccountsCache=bankAccountResult.data||[];bankTransactionsCache=bankTransactionResult.data||[];bankStatementDocsCache=bankDocumentResult.error?[]:(bankDocumentResult.data||[]);
   const active=accounts.filter(a=>a.is_active);
   renderTable($("accounts"),["Code","Account","Type","Status"],active.map(a=>[a.code,a.name,a.account_type,"Active"]),"No active accounts.");
   populateGeneralLedgerAccounts();renderGeneralLedger();
@@ -137,8 +137,25 @@ function renderGeneralLedger(){
  renderTable($("generalLedgerRows"),["Date","Entry No.","Journal / Line Description","Reference","Debit","Credit","Running Balance"],visible.map(r=>[r.entry_date,r.entry_number,r.journal_description+(r.line_description?" · "+r.line_description:""),r.source_reference||"—",money(r.debit),money(r.credit),money(r.running_balance)]),"No posted ledger transactions match this account and date range.");
 }
 function populateRegisterJournalOptions(){
- const loanSelect=$("loanJournal");if(loanSelect){loanSelect.replaceChildren();const placeholder=el("option","","Select posted journal");placeholder.value="";loanSelect.append(placeholder);}
- journalsCache.filter(j=>j.status==="posted").forEach(j=>{const label=(j.entry_number?"#"+j.entry_number+" · ":"")+j.entry_date+" · "+j.description;if(loanSelect){const o=el("option","",label);o.value=j.id;loanSelect.append(o);}});
+ const loanSelect=$("loanJournal");
+ if(loanSelect){
+  loanSelect.replaceChildren();
+  const shareholderLoanAccount=accountsCache.find(a=>a.is_active&&a.code==="2100"&&a.name==="Shareholder Loan Payable");
+  const eligibleJournals=journalsCache.filter(j=>{
+   if(j.status!=="posted"||!shareholderLoanAccount||loansCache.some(loan=>loan.journal_id===j.id))return false;
+   return selectedJournalLines(j.id).some(line=>line.account_id===shareholderLoanAccount.id&&Number(line.credit)>0);
+  });
+  const placeholder=el("option","",eligibleJournals.length?"Select posted shareholder-loan journal":"No unregistered posted shareholder-loan journal matches account 2100");
+  placeholder.value="";
+  loanSelect.append(placeholder);
+  eligibleJournals.forEach(j=>{
+   const credit=selectedJournalLines(j.id).filter(line=>line.account_id===shareholderLoanAccount.id).reduce((sum,line)=>sum+Number(line.credit||0),0);
+   const option=el("option","",(j.entry_number?"#"+j.entry_number+" · ":"")+j.entry_date+" · "+j.description+" · "+money(credit));
+   option.value=j.id;
+   loanSelect.append(option);
+  });
+  loanSelect.disabled=eligibleJournals.length===0;
+ }
  const accountSelect=$("expenseAccount");accountSelect.replaceChildren();const accountPlaceholder=el("option","","Select expense account");accountPlaceholder.value="";accountSelect.append(accountPlaceholder);
  accountsCache.filter(a=>a.is_active&&a.account_type==="expense").forEach(a=>{const o=el("option","",a.code+" · "+a.name);o.value=a.id;accountSelect.append(o);});
  const journalSelect=$("expenseJournal");journalSelect.replaceChildren();const journalPlaceholder=el("option","","Select expense account first");journalPlaceholder.value="";journalSelect.append(journalPlaceholder);
@@ -208,10 +225,13 @@ async function saveLoanRegister(){
  const journalId=$("loanJournal").value,journal=journalsCache.find(j=>j.id===journalId);
  const lender=$("loanLender").value.trim(),principal=Number($("loanPrincipal").value),interest=Number($("loanInterest").value);
  const terms=$("loanTerms").value.trim(),agreementDate=$("loanAgreementDate").value;
- const credit=selectedJournalLines(journalId).filter(x=>Number(x.credit)>0).reduce((s,x)=>s+Number(x.credit),0);
+ const shareholderLoanAccount=accountsCache.find(a=>a.code==="2100"&&a.name==="Shareholder Loan Payable");
+ const alreadyRegistered=loansCache.some(loan=>loan.journal_id===journalId);
+ const credit=shareholderLoanAccount?selectedJournalLines(journalId).filter(line=>line.account_id===shareholderLoanAccount.id).reduce((sum,line)=>sum+Number(line.credit||0),0):0;
  if(activeRole!=="super_admin"){ $("loanRegisterMessage").textContent="Only the Super Administrator can register shareholder loans.";return; }
- if(!journal||journal.status!=="posted"||!lender||!terms||!Number.isFinite(principal)||principal<=0||!Number.isFinite(interest)||interest<0){$("loanRegisterMessage").textContent="Complete all required fields and select an existing posted journal.";return;}
- if(credit!==principal){$("loanRegisterMessage").textContent="The principal must equal the total credit in the selected posted journal. Select the correct loan journal.";return;}
+ if(!journal||journal.status!=="posted"||!shareholderLoanAccount||!lender||!terms||!Number.isFinite(principal)||principal<=0||interest!==0){$("loanRegisterMessage").textContent="Complete all required fields. The opening shareholder loan must remain interest-free.";return;}
+ if(alreadyRegistered){$("loanRegisterMessage").textContent="This posted journal already has a shareholder loan register record. Duplicate registration is not allowed.";return;}
+ if(credit<=0||credit!==principal){$("loanRegisterMessage").textContent="The principal must exactly match the credit to Shareholder Loan Payable (2100) in the selected posted journal.";return;}
  $("saveLoanRegister").disabled=true;
  try{
   const {error}=await db.from("ft_bookkeeping_shareholder_loans").insert({lender_name:lender,principal_amount:principal,interest_rate:interest,repayment_terms:terms,agreement_date:agreementDate||null,amount_repaid:0,status:"outstanding",journal_id:journalId,created_by:activeUser.id});
