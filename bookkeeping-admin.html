@@ -76,7 +76,7 @@ async function load(){
    canReadReports?db.from("ft_bookkeeping_general_ledger").select("journal_id,entry_number,entry_date,journal_description,source_type,source_reference,journal_line_id,line_description,account_id,account_code,account_name,account_type,debit,credit,movement,running_balance").order("entry_date",{ascending:true}).order("entry_number",{ascending:true}):Promise.resolve({data:[],error:null}),
    db.from("ft_bookkeeping_bank_accounts").select("id,account_name,bank_name,account_number_last4,currency,ledger_account_id,is_active,created_at").order("created_at"),
    db.from("ft_bookkeeping_bank_transactions").select("id,bank_account_id,transaction_date,description,reference,debit,credit,source,matched_journal_line_id,created_at").order("transaction_date",{ascending:true}).order("created_at",{ascending:true}),
-   db.from("ft_bookkeeping_documents").select("id,document_name,document_date,related_record_id,notes,document_type").eq("document_type","bank_statement"),
+   db.from("ft_bookkeeping_documents").select("id,document_name,document_date,related_record_id,notes,document_type,storage_path").eq("document_type","bank_statement"),
    db.from("ft_bookkeeping_reconciliations").select("id,bank_account_id,period_start,period_end,statement_closing_balance,ledger_closing_balance,difference,status,prepared_by,approved_by,approved_at,supporting_document_id,created_at").order("period_end",{ascending:false})
   ]);
   for(const result of [accountResult,periodResult,journalResult,lineResult,expenseResult,incomeResult,receivableResult,receivableReceiptResult,supplierInvoiceResult,payableResult,payablePaymentResult,supplierSettlementResult,supplierSettlementPaymentResult,sourceSettlementResult,sourceDisbursementResult,loanResult,capitalResult,shareholdingResult,auditResult,ledgerResult,bankAccountResult,bankTransactionResult,reconciliationResult])if(result.error)throw result.error;
@@ -566,9 +566,9 @@ function populateReconciliationOptions(){
 function populateReconciliationDocuments(){
  const bankId=$("reconBankAccount").value,select=$("reconDocument"),previous=select.value;select.replaceChildren();
  const placeholder=el("option","","Select supporting bank statement");placeholder.value="";select.append(placeholder);
- bankStatementDocsCache.filter(d=>d.related_record_id===bankId).forEach(d=>{const o=el("option","",(d.document_name||"Bank statement")+(d.document_date?" · "+d.document_date:"")+(d.notes?" · recorded evidence":""));o.value=d.id;select.append(o);});
+ bankStatementDocsCache.filter(d=>d.related_record_id===bankId&&d.storage_path).forEach(d=>{const o=el("option","",(d.document_name||"Bank statement")+(d.document_date?" · "+d.document_date:"")+(d.notes?" · recorded evidence":""));o.value=d.id;select.append(o);});
  if(bankStatementDocsCache.some(d=>d.id===previous&&d.related_record_id===bankId))select.value=previous;
- $("reconEvidenceNote").textContent=bankId?(select.options.length>1?"Choose the bank statement supporting this reconciliation. The selected document will be linked to the record.":"No bank statement document is recorded for this account yet. Upload/record the statement through the existing document process before submitting."):"Select the bank account to see its recorded statement documents.";
+ $("reconEvidenceNote").textContent=bankId?(select.options.length>1?"Choose the uploaded bank statement supporting this reconciliation. The selected protected document will be linked to the record.":"No bank statement file is stored for this account yet. Upload it through the protected document process before creating a reconciliation."):"Select the bank account to see its recorded statement documents.";
 }
 function renderFinancialReconciliations(){
  const rows=reconciliationsCache.slice().sort((a,b)=>b.period_end.localeCompare(a.period_end));
@@ -588,7 +588,7 @@ function renderFinancialReconciliations(){
 }
 async function saveReconciliationDraft(){
  const bankId=$("reconBankAccount").value,start=$("reconPeriodStart").value,end=$("reconPeriodEnd").value,amount=Number($("reconStatementBalance").value),docId=$("reconDocument").value;
- if(!canPrepare||!bankId||!start||!end||start>end||!Number.isFinite(amount)||amount<0){$("reconciliationFormMessage").textContent="Complete the bank account, valid period and non-negative statement closing balance.";return;}
+ if(!canPrepare||!bankId||!start||!end||start>end||!docId||!Number.isFinite(amount)||amount<0){$("reconciliationFormMessage").textContent="Select an active bank account, valid period, uploaded bank statement and non-negative statement closing balance.";return;}
  if(reconciliationsCache.some(r=>r.bank_account_id===bankId&&r.period_start===start&&r.period_end===end)){$("reconciliationFormMessage").textContent="A reconciliation already exists for this bank account and period. Open the existing record instead of creating a duplicate.";return;}
  $("saveReconciliationDraft").disabled=true;
  try{
