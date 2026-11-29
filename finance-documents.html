@@ -157,7 +157,7 @@ async function extractStatementTransactions(){
   const {data:existing,error}=await db.from("ft_bookkeeping_bank_transactions").select("id,transaction_date,debit,credit,description").eq("bank_account_id",bankId);
   if(error)throw error;
   statementPreviewRows=rows;renderStatementTransactionPreview(existing||[]);
-  box.textContent="Extracted "+rows.length+" transaction(s). Review and correct the rows below. Possible existing matches are unchecked; no records have been imported.";
+  box.textContent="Extracted "+rows.length+" transaction(s). Existing Bank Register matches are marked Already recorded and locked against import. Review any new transactions below.";
   box.className="message success";
  }catch(err){$("statementTransactionPreview").hidden=true;box.textContent=err.message||"Could not extract statement transactions. No records were imported.";box.className="message error"}
  finally{button.disabled=false;button.textContent="Extract transactions for review"}
