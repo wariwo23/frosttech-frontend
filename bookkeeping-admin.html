@@ -649,7 +649,8 @@ async function submitJournal(){
  const date=$("entryDate").value,periodId=$("entryPeriod").value,description=$("entryDescription").value.trim(),reference=$("entryReference").value.trim();
  const rows=[...$("entryLines").querySelectorAll(".entry-line")].map(r=>({account_id:r.children[0].value,debit:Number(r.children[1].value||0),credit:Number(r.children[2].value||0)}));
  const d=rows.reduce((s,x)=>s+x.debit,0),cr=rows.reduce((s,x)=>s+x.credit,0),period=periodsCache.find(x=>x.id===periodId);
- if(!date||!period||!description){$("formMessage").textContent="Complete the date, open period and description.";return;}\n if(!reference){$("formMessage").textContent="Enter the transaction source reference before submitting this journal."; $("entryReference").focus(); return;}
+ if(!date||!period||!description){$("formMessage").textContent="Complete the date, open period and description.";return;}
+ if(!reference){$("formMessage").textContent="Enter the transaction source reference before submitting this journal."; $("entryReference").focus(); return;}
  if(period.status!=="open"||date<period.start_date||date>period.end_date){$("formMessage").textContent="The selected open period must contain the journal date.";return;}
  if(rows.length<2||rows.some(x=>!x.account_id||((x.debit>0)===(x.credit>0)))||d<=0||d!==cr){$("formMessage").textContent="Use at least two valid lines. Each line must be debit or credit, and totals must balance.";return;}
  $("submitJournal").disabled=true;
