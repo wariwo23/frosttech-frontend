@@ -7,7 +7,7 @@
 <header><h1>FrostTech HVAC and Refrigeration</h1><p>General Treasury Payment Register</p><p><a href="finance-admin.html" style="color:#fff">← Return to Finance Administration</a></p></header>
 <main>
 <section class="card noprint"><h2>Administrator Access</h2><p id="access" class="message">Checking authenticated Finance session…</p><p id="identity" class="muted"></p><button id="refresh">Refresh Register</button><button id="print" class="secondary">Print / Save PDF</button><button id="logout" class="secondary">Sign Out</button></section>
-<section class="card noprint" id="prepareCard"><h2>Prepare General Payment Request</h2><p class="muted">Finance Administrator or Super Administrator may prepare a request. Submission does not transfer money. A different Super Administrator must approve it before execution can be recorded.</p>
+<section class="card noprint" id="prepareCard"><h2>Prepare General Payment Request</h2><p class="muted">Finance Administrator or Super Administrator may prepare a request. Submission does not transfer money. The Super Administrator may approve requests they prepare. Requests prepared by the Finance Administrator require Super Administrator approval.</p>
 <div class="grid">
 <div><label for="payee">Payee name</label><input id="payee" maxlength="200" required></div>
 <div><label for="amount">Amount (NGN)</label><input id="amount" type="number" min="0.01" step="0.01" required></div>
@@ -25,6 +25,7 @@
 <section class="card"><h2>Register Totals</h2><div id="totals" class="grid"></div></section>
 <p id="pageMsg" class="message noprint" role="status">Loading treasury records…</p>
 </main>
+<div id="modalBackdrop" class="modal-backdrop" aria-hidden="true"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><h2 id="modalTitle"></h2><p id="modalDescription" class="muted"></p><div id="modalFields"></div><div class="modal-actions"><button type="button" id="modalCancel" class="secondary">Cancel</button><button type="button" id="modalSubmit">Continue</button></div></div></div><p id="printMeta" class="print-meta"></p>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script>
 "use strict";
 const db=window.supabase.createClient("https://nftxptjpgidcsgtaltjn.supabase.co","sb_publishable_9b9QzhXqSJflCKDUc2sQnA_p4f0pblV");
@@ -52,7 +53,7 @@ function render(){
   c.append(el("h4","Confirmed payment executions"));
   if(!executions.length)c.append(el("p","No execution recorded.","muted"));
   executions.forEach(x=>c.append(el("p",money(x.executed_amount)+" · "+date(x.execution_date)+" · "+x.payment_channel+" · Bank ref: "+x.bank_reference+" · Evidence: "+(x.evidence_reference||"Document attached")+" · Journal: "+(x.journal_id||"Not linked"))));
-  if(role==="super_admin"&&["submitted","under_review"].includes(r.request_status)&&r.requested_by!==user.id){
+  if(role==="super_admin"&&["submitted","under_review"].includes(r.request_status)){
     c.append(btn("Approve",()=>decide(r,"approved"),""));
     c.append(btn("Reject",()=>decide(r,"rejected"),"danger"));
   }
