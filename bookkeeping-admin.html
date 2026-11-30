@@ -563,7 +563,7 @@ function openExpensePaymentPanel(expenseId){
  pendingExpensePaymentId=expenseId;
  const accountById=new Map(bankAccountsCache.map(a=>[a.id,a]));
  const candidates=bankTransactionsCache.filter(tx=>{
-  if(tx.source!=="statement_import"||Number(tx.debit)!==Number(expense.amount)||Number(tx.credit)!==0||tx.transaction_date!==expense.expense_date)return false;
+  if(tx.source!=="statement_import"||Number(tx.debit)!==Number(expense.amount)||Number(tx.credit)!==0)return false;
   const line=linesCache.find(l=>l.id===tx.matched_journal_line_id),bank=accountById.get(tx.bank_account_id);
   return !!line&&line.journal_id===expense.journal_id&&!!bank&&bank.is_active&&Number(line.credit)===Number(expense.amount)&&Number(line.debit||0)===0&&line.account_id===bank.ledger_account_id;
  });
