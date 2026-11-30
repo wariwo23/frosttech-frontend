@@ -609,6 +609,73 @@ async function saveIncomeRegister(){
  finally{$("saveIncomeRegister").disabled=false;}
 }
 
+
+function fillSelect(id,items,placeholder,label){
+ const q=$(id);if(!q)return;q.replaceChildren();const first=document.createElement("option");first.value="";first.textContent=placeholder||"Select";q.append(first);
+ items.forEach(x=>{const o=document.createElement("option");o.value=x.id;o.textContent=label(x);q.append(o);});
+}
+function renderShareholderFinancingControls(){
+ const allowed=activeRole==="super_admin";
+ $("loanControlsAccess").textContent=allowed?"Super Administrator access granted. All repayment controls are restricted to this role.":"Only the Super Administrator may prepare agreements, approve agreements or record repayments.";
+ ["loanEvidenceForm","loanAgreementForm","loanAgreementDecisionForm","loanRepaymentForm"].forEach(id=>$(id).classList.toggle("hidden",!allowed));
+ const loanLabel=l=>l.lender_name+" · outstanding "+money(Number(l.principal_amount)-Number(l.amount_repaid));
+ fillSelect("loanEvidenceLoan",loansCache,"Select shareholder loan",loanLabel);
+ fillSelect("loanAgreementLoan",loansCache.filter(l=>Number(l.principal_amount)>Number(l.amount_repaid)), "Select outstanding loan",loanLabel);
+ const docs=loanEvidenceDocsCache;
+ fillSelect("loanAgreementDocument",docs.filter(d=>d.document_type==="shareholder_loan_agreement"),"Select signed agreement evidence",d=>d.document_name+" · "+(d.external_reference||d.storage_path||""));
+ fillSelect("loanRepaymentDocument",docs.filter(d=>["shareholder_loan_repayment","bank_payment_evidence"].includes(d.document_type)),"Select payment evidence",d=>d.document_name+" · "+(d.external_reference||d.storage_path||""));
+ fillSelect("loanRepaymentBankAccount",bankAccountsCache.filter(b=>b.is_active),"Select active bank account",b=>b.bank_name+" · "+b.account_name+" · "+(b.account_number_last4||""));
+ fillSelect("loanRepaymentBankTransaction",bankTransactionsCache.filter(b=>Number(b.debit)>0&&Number(b.credit)===0),"Select imported bank debit",b=>b.transaction_date+" · "+money(b.debit)+" · "+(b.reference||b.description));
+ fillSelect("loanRepaymentJournal",journalsCache.filter(j=>j.status==="posted"),"Select posted repayment journal",j=>"JE-"+j.entry_number+" · "+j.entry_date+" · "+j.description);
+ const pending=loanAgreementsCache.filter(a=>a.status==="submitted");
+ renderTable($("loanAgreementQueue"),["Agreement","Loan","Date","Limit","Status"],pending.map(a=>[a.agreement_reference,loansCache.find(l=>l.id===a.loan_id)?.lender_name||"Loan",a.agreement_date,money(a.agreed_repayment_limit),a.status.toUpperCase()]),"No mutual repayment agreements awaiting review.");
+ fillSelect("loanAgreementDecisionId",pending,"Select submitted agreement",a=>a.agreement_reference+" · "+money(a.agreed_repayment_limit));
+ $("loanAgreementDecisionForm").classList.toggle("hidden",!allowed||!pending.length);
+ const approved=loanAgreementsCache.filter(a=>a.status==="approved");
+ fillSelect("loanRepaymentAgreement",approved,"Select approved agreement",a=>a.agreement_reference+" · "+money(a.agreed_repayment_limit));
+ $("loanRepaymentForm").classList.toggle("hidden",!allowed||!approved.length);
+ renderTable($("loanAgreementHistory"),["Agreement","Date","Approved limit","Status","Review note"],loanAgreementsCache.map(a=>[a.agreement_reference,a.agreement_date,money(a.agreed_repayment_limit),a.status.toUpperCase(),a.review_note||"—"]),"No mutual repayment agreements recorded.");
+ renderTable($("loanRepaymentHistory"),["Payment date","Amount","Bank reference","Journal","Evidence"],loanRepaymentsCache.map(r=>[r.payment_date,money(r.amount),r.bank_reference,journalsCache.find(j=>j.id===r.journal_id)?.entry_number||r.journal_id,loanEvidenceDocsCache.find(d=>d.id===r.supporting_document_id)?.document_name||"Evidence on file"]),"No shareholder loan repayments recorded.");
+}
+async function registerLoanEvidence(){
+ const loanId=$("loanEvidenceLoan").value,name=$("loanEvidenceName").value.trim(),ref=$("loanEvidenceReference").value.trim(),type=$("loanEvidenceType").value;
+ if(activeRole!=="super_admin"||!loanId||!name||!ref){$("loanEvidenceMessage").textContent="Select a loan and provide document name and secure reference.";return;}
+ $("registerLoanEvidence").disabled=true;
+ try{
+  const {error}=await db.from("ft_bookkeeping_documents").insert({document_type:type,document_name:name,document_date:$("loanEvidenceDate").value||null,related_table:"ft_bookkeeping_shareholder_loans",related_record_id:loanId,external_reference:ref,notes:"Shareholder financing supporting evidence reference.",uploaded_by:activeUser.id});
+  if(error)throw error;$("loanEvidenceMessage").textContent="Evidence reference registered. It is now available for agreement or repayment linkage.";
+  $("loanEvidenceName").value="";$("loanEvidenceReference").value="";await load();
+ }catch(e){$("loanEvidenceMessage").textContent="Could not register evidence: "+(e.message||"Unknown error");}
+ finally{$("registerLoanEvidence").disabled=false;}
+}
+async function prepareLoanAgreement(){
+ const loanId=$("loanAgreementLoan").value,docId=$("loanAgreementDocument").value,limit=Number($("loanAgreementLimit").value),terms=$("loanAgreementTerms").value.trim(),date=$("loanAgreementDateNew").value;
+ if(activeRole!=="super_admin"||!loanId||!docId||!date||!terms||!Number.isFinite(limit)||limit<=0){$("loanAgreementMessage").textContent="Complete all agreement fields and select signed mutual agreement evidence.";return;}
+ $("prepareLoanAgreement").disabled=true;
+ try{const {data,error}=await db.rpc("ft_prepare_shareholder_loan_agreement",{p_loan_id:loanId,p_agreement_date:date,p_agreed_repayment_limit:limit,p_agreement_terms:terms,p_supporting_document_id:docId});if(error)throw error;
+ $("loanAgreementMessage").textContent="Mutual agreement submitted for Super Administrator review. Reference ID: "+data;await load();
+ }catch(e){$("loanAgreementMessage").textContent="Could not submit agreement: "+(e.message||"Unknown error");}
+ finally{$("prepareLoanAgreement").disabled=false;}
+}
+async function decideLoanAgreement(){
+ const id=$("loanAgreementDecisionId").value,decision=$("loanAgreementDecision").value,note=$("loanAgreementDecisionNote").value.trim();
+ if(activeRole!=="super_admin"||!id||!note){$("loanAgreementMessage").textContent="Select a submitted agreement and enter a review note.";return;}
+ $("decideLoanAgreement").disabled=true;
+ try{const {error}=await db.rpc("ft_decide_shareholder_loan_agreement",{p_agreement_id:id,p_decision:decision,p_review_note:note});if(error)throw error;
+ $("loanAgreementMessage").textContent="Agreement decision saved and audited."; $("loanAgreementDecisionNote").value="";await load();
+ }catch(e){$("loanAgreementMessage").textContent="Could not decide agreement: "+(e.message||"Unknown error");}
+ finally{$("decideLoanAgreement").disabled=false;}
+}
+async function registerLoanRepayment(){
+ const agreementId=$("loanRepaymentAgreement").value,date=$("loanRepaymentDate").value,amount=Number($("loanRepaymentAmount").value),bankId=$("loanRepaymentBankAccount").value,bankTxId=$("loanRepaymentBankTransaction").value,journalId=$("loanRepaymentJournal").value,reference=$("loanRepaymentBankReference").value.trim(),docId=$("loanRepaymentDocument").value;
+ if(activeRole!=="super_admin"||!agreementId||!date||!Number.isFinite(amount)||amount<=0||!bankId||!bankTxId||!journalId||!reference||!docId){$("loanRepaymentMessage").textContent="Complete all fields using an approved agreement, actual bank debit, posted journal and payment evidence.";return;}
+ $("registerLoanRepayment").disabled=true;
+ try{const {data,error}=await db.rpc("ft_register_shareholder_loan_repayment",{p_agreement_id:agreementId,p_payment_date:date,p_amount:amount,p_bank_account_id:bankId,p_bank_transaction_id:bankTxId,p_journal_id:journalId,p_bank_reference:reference,p_supporting_document_id:docId});if(error)throw error;
+ $("loanRepaymentMessage").textContent="Confirmed repayment recorded and linked to the existing bank debit and posted journal. Record ID: "+data;
+ $("loanRepaymentAmount").value="";$("loanRepaymentBankReference").value="";await load();
+ }catch(e){$("loanRepaymentMessage").textContent="Could not record repayment: "+(e.message||"Unknown error");}
+ finally{$("registerLoanRepayment").disabled=false;}
+}
 async function saveLoanRegister(){
  const journalId=$("loanJournal").value,journal=journalsCache.find(j=>j.id===journalId);
  const lender=$("loanLender").value.trim(),principal=Number($("loanPrincipal").value),interest=Number($("loanInterest").value);
