@@ -22,6 +22,7 @@
 <button id="submitRequest">Submit Payment Request</button></section>
 <section class="card noprint"><h2>Payment Register Filters</h2><div class="toolbar"><div><label for="statusFilter">Status</label><select id="statusFilter"><option value="">All statuses</option><option>submitted</option><option>approved</option><option>rejected</option><option>paid</option></select></div><div><label for="searchFilter">Search reference / payee / purpose</label><input id="searchFilter"></div><button id="applyFilter">Apply Filter</button><button id="clearFilter" class="secondary">Clear</button></div></section>
 <section class="card"><h2>Payment Requests and Approval History</h2><p class="muted">Approval is not a bank transfer. A payment is recorded as paid only when confirmed execution entries equal the approved amount.</p><div id="requestRows"><p class="muted">Loading…</p></div></section>
+<section class="card noprint hidden" id="bankMatchingCard"><h2>Bank Payment Matching</h2><p class="muted">Super Administrator only. Match a confirmed Treasury execution to the actual imported bank debit. The bank date, exact amount and transaction reference must agree. The posted journal must credit the selected bank account. Matching does not create a bank movement or initiate a transfer.</p><div class="grid"><div><label for="matchExecution">Confirmed payment execution</label><select id="matchExecution"><option value="">Select unlinked confirmed execution</option></select></div><div><label for="matchBankTransaction">Imported bank transaction</label><select id="matchBankTransaction"><option value="">Select bank statement debit</option></select></div></div><button id="linkBankTransaction">Match Bank Transaction</button><p id="matchingMessage" class="message">Only exact, verified matches can be linked.</p><div id="matchingHistory"></div></section>
 <section class="card"><h2>Register Totals</h2><div id="totals" class="grid"></div></section>
 <p id="pageMsg" class="message noprint" role="status">Loading treasury records…</p>
 </main>
@@ -29,7 +30,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script>
 "use strict";
 const db=window.supabase.createClient("https://nftxptjpgidcsgtaltjn.supabase.co","sb_publishable_9b9QzhXqSJflCKDUc2sQnA_p4f0pblV");
-const $=id=>document.getElementById(id);let role="",user=null,records=[];
+const $=id=>document.getElementById(id);let role="",user=null,records=[],unlinkedExecutions=[],bankCandidates=[];
 function msg(t,c=""){const e=$("pageMsg");e.textContent=t;e.className="message noprint "+c}
 function money(v){return "₦"+Number(v||0).toLocaleString("en-NG",{minimumFractionDigits:2,maximumFractionDigits:2})}
 function date(v){return v?new Date(v).toLocaleDateString("en-NG"):"—"}
@@ -68,6 +69,50 @@ function render(){
  [["Requests",list.length],["Requested amount",money(total)],["Confirmed executions",money(paid)],["Outstanding approved",money(list.filter(r=>r.request_status==="approved").reduce((s,r)=>s+Math.max(0,Number(r.amount)-((r.executions||[]).filter(x=>x.execution_status==="confirmed").reduce((a,x)=>a+Number(x.executed_amount||0),0))),0))]].forEach(([k,v])=>{const d=el("div","");d.className="record";d.append(el("span",k,"muted"),el("h3",String(v)));t.append(d)});
 }
 async function load(){try{records=await rpc("ft_list_general_payment_requests",{});if(!Array.isArray(records))records=[];render();msg("General treasury payment register loaded.","success")}catch(e){msg(e.message||"Unable to load payment register.","error")}}
+async function loadBankMatching(){
+ if(role!=="super_admin")return;
+ $("bankMatchingCard").classList.remove("hidden");
+ try{
+  [unlinkedExecutions,bankCandidates]=await Promise.all([
+   rpc("ft_list_unlinked_general_payment_executions",{}),
+   rpc("ft_list_general_payment_bank_candidates",{})
+  ]);
+  unlinkedExecutions=Array.isArray(unlinkedExecutions)?unlinkedExecutions:[];
+  bankCandidates=Array.isArray(bankCandidates)?bankCandidates:[];
+  const es=$("matchExecution"),bs=$("matchBankTransaction");es.replaceChildren();bs.replaceChildren();
+  const ep=el("option","Select unlinked confirmed execution");ep.value="";es.append(ep);
+  unlinkedExecutions.forEach(x=>{const o=el("option",x.payment_request_ref+" · "+x.payee_name+" · "+money(x.executed_amount)+" · "+date(x.execution_date)+" · Ref "+x.bank_reference);o.value=x.execution_id;es.append(o)});
+  const bp=el("option","Select imported bank debit");bp.value="";bs.append(bp);
+  bankCandidates.forEach(x=>{const o=el("option",x.bank_name+" · "+x.account_name+" · "+date(x.transaction_date)+" · "+money(x.debit)+" · Ref "+(x.reference||"—")+(x.matched_journal_line_id?" · Journal matched":" · Unmatched"));o.value=x.id;bs.append(o)});
+  renderMatchingHistory();
+  $("matchingMessage").textContent=unlinkedExecutions.length+" unlinked confirmed execution(s); "+bankCandidates.length+" imported bank debit(s) available for review. Only exact matches can be saved.";
+ }catch(e){$("matchingMessage").textContent="Could not load bank matching records: "+(e.message||"Unknown error");$("matchingMessage").className="message error"}
+}
+function renderMatchingHistory(){
+ const rows=[];
+ records.forEach(r=>(r.executions||[]).forEach(x=>rows.push([r.payment_request_ref,r.payee_name,money(x.executed_amount),date(x.execution_date),x.bank_reference,x.bank_transaction_id?"Linked · "+x.bank_transaction_id:"Not yet linked"])));
+ const root=$("matchingHistory");root.replaceChildren();
+ if(!rows.length){root.append(el("p","No payment executions have been recorded yet.","muted"));return}
+ const table=document.createElement("table"),wrap=document.createElement("div");wrap.className="tablewrap";const head=document.createElement("tr");
+ ["Payment Request","Payee","Amount","Payment Date","Bank Reference","Bank Transaction Link"].forEach(v=>head.append(el("th",v)));
+ const thead=document.createElement("thead");thead.append(head);table.append(thead);const body=document.createElement("tbody");
+ rows.forEach(row=>{const tr=document.createElement("tr");row.forEach(v=>tr.append(el("td",v)));body.append(tr)});table.append(body);wrap.append(table);root.append(wrap);
+}
+async function linkBankTransaction(){
+ if(role!=="super_admin"){msg("Only the Super Administrator may perform bank matching.","error");return}
+ const executionId=$("matchExecution").value,bankId=$("matchBankTransaction").value;
+ if(!executionId||!bankId){$("matchingMessage").textContent="Select both a confirmed execution and an imported bank transaction.";return}
+ const button=$("linkBankTransaction");button.disabled=true;
+ try{
+  await rpc("ft_link_general_payment_execution_bank_transaction",{p_execution_id:executionId,p_bank_transaction_id:bankId});
+  $("matchingMessage").textContent="Bank transaction successfully linked. The matching posted journal line is now connected to the bank register.";
+  $("matchingMessage").className="message success";
+  await load();
+  await loadBankMatching();
+ }catch(e){$("matchingMessage").textContent=e.message||"Bank matching failed."; $("matchingMessage").className="message error"}
+ finally{button.disabled=false}
+}
+
 function formModal(title,description,fields,submitLabel){
  return new Promise(resolve=>{
   const back=$("modalBackdrop"),root=$("modalFields");root.replaceChildren();$("modalTitle").textContent=title;$("modalDescription").textContent=description;
@@ -101,6 +146,7 @@ $("submitRequest").onclick=async()=>{
  const b=$("submitRequest");b.disabled=true;
  try{const id=await rpc("ft_prepare_general_payment_request",{p_payee_name:$("payee").value.trim(),p_amount:Number($("amount").value),p_payment_purpose:$("purpose").value.trim(),p_payment_category:$("category").value,p_payee_bank_name:$("bankName").value.trim()||null,p_payee_account_masked:$("accountMasked").value.trim()||null,p_bank_account_id:null,p_due_date:$("dueDate").value||null,p_source_reference:$("sourceRef").value.trim()||null,p_supporting_document_id:null});$("payee").value="";$("amount").value="";$("purpose").value="";$("bankName").value="";$("accountMasked").value="";$("dueDate").value="";$("sourceRef").value="";msg("Payment request submitted for Super Administrator approval. No payment was initiated.","success");await load()}catch(e){msg(e.message,"error")}finally{b.disabled=false}
 };
+$("linkBankTransaction").onclick=linkBankTransaction;
 $("refresh").onclick=load;$("applyFilter").onclick=render;$("clearFilter").onclick=()=>{$("statusFilter").value="";$("searchFilter").value="";render()};$("searchFilter").onkeydown=e=>{if(e.key==="Enter")render()};$("print").onclick=()=>{$("printMeta").textContent="FrostTech HVAC and Refrigeration · General Treasury Payment Register · Generated "+new Date().toLocaleString("en-NG");window.print()};$("logout").onclick=async()=>{await db.auth.signOut();location.href="finance-admin.html"};
-(async()=>{try{const {data:{user:u},error}=await db.auth.getUser();if(error)throw error;if(!u)throw new Error("Sign in through Finance Administration first.");user=u;role=await rpc("admin_get_my_role",{});if(!["finance_admin","super_admin"].includes(role))throw new Error("Finance Administrator or Super Administrator access required.");$("access").textContent="Access granted."; $("access").className="message success";$("identity").textContent=u.email+" · "+(role==="super_admin"?"Super Administrator":"Finance Administrator");await load()}catch(e){$("access").textContent=e.message;$("access").className="message error";$("prepareCard").classList.add("hidden");msg(e.message,"error")}})();
+(async()=>{try{const {data:{user:u},error}=await db.auth.getUser();if(error)throw error;if(!u)throw new Error("Sign in through Finance Administration first.");user=u;role=await rpc("admin_get_my_role",{});if(!["finance_admin","super_admin"].includes(role))throw new Error("Finance Administrator or Super Administrator access required.");$("access").textContent="Access granted."; $("access").className="message success";$("identity").textContent=u.email+" · "+(role==="super_admin"?"Super Administrator":"Finance Administrator");await load();if(role==="super_admin")await loadBankMatching()}catch(e){$("access").textContent=e.message;$("access").className="message error";$("prepareCard").classList.add("hidden");msg(e.message,"error")}})();
 </script></body></html>
