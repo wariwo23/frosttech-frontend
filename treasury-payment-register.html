@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Treasury Payment Register | FrostTech</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6fa;color:#172333;font:15px Arial,sans-serif}header{background:#063b70;color:#fff;padding:18px}main{max-width:1180px;margin:auto;padding:16px}.card{background:#fff;border:1px solid #dce3eb;border-radius:10px;padding:16px;margin:14px 0}.muted{color:#607284;font-size:13px}.message{padding:11px;border-radius:6px;background:#e8f3ff;color:#06477c;overflow-wrap:anywhere}.error{background:#ffebee;color:#a11919}.success{background:#e7f6ec;color:#176534}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}label{display:block;font-weight:bold;font-size:13px;margin:9px 0 5px}input,select,textarea{width:100%;padding:10px;border:1px solid #bdc9d5;border-radius:6px;font:inherit;background:#fff}textarea{min-height:76px}button{background:#0879c9;color:#fff;border:0;border-radius:6px;padding:10px 14px;font-weight:bold;cursor:pointer;margin:4px}button.secondary{background:#536779}button.danger{background:#a72c2c}button:disabled{opacity:.55}.tablewrap{overflow:auto}table{border-collapse:collapse;width:100%;min-width:850px;font-size:13px}th,td{padding:9px;border:1px solid #dce3eb;text-align:left;vertical-align:top}th{background:#edf3f8}.record{border:1px solid #dce3eb;border-radius:8px;padding:12px;margin:10px 0}.record h3{margin:0 0 8px}.pill{display:inline-block;padding:4px 8px;border-radius:20px;background:#edf3f8;font-size:12px}.toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:end}.toolbar>div{min-width:145px;flex:1}.hidden{display:none!important}@media print{header a,.noprint,button{display:none!important}body{background:#fff;font-size:11px}main{max-width:none;padding:0}.card{border:0;padding:5px;margin:5px 0}.record{break-inside:avoid}table{min-width:0;font-size:9px}th,td{padding:5px}}
+</style></head><body>
+<header><h1>FrostTech HVAC and Refrigeration</h1><p>General Treasury Payment Register</p><p><a href="finance-admin.html" style="color:#fff">← Return to Finance Administration</a></p></header>
+<main>
+<section class="card noprint"><h2>Administrator Access</h2><p id="access" class="message">Checking authenticated Finance session…</p><p id="identity" class="muted"></p><button id="refresh">Refresh Register</button><button id="print" class="secondary">Print / Save PDF</button><button id="logout" class="secondary">Sign Out</button></section>
+<section class="card noprint" id="prepareCard"><h2>Prepare General Payment Request</h2><p class="muted">Finance Administrator or Super Administrator may prepare a request. Submission does not transfer money. A different Super Administrator must approve it before execution can be recorded.</p>
+<div class="grid">
+<div><label for="payee">Payee name</label><input id="payee" maxlength="200" required></div>
+<div><label for="amount">Amount (NGN)</label><input id="amount" type="number" min="0.01" step="0.01" required></div>
+<div><label for="category">Payment category</label><select id="category"><option value="operating">Operating</option><option value="payroll">Payroll</option><option value="capital">Capital</option><option value="other">Other</option></select></div>
+<div><label for="bankName">Payee bank (optional)</label><input id="bankName" maxlength="160"></div>
+<div><label for="accountMasked">Payee account (masked only)</label><input id="accountMasked" maxlength="80" placeholder="e.g. ******4342"></div>
+<div><label for="dueDate">Due date</label><input id="dueDate" type="date"></div>
+<div><label for="sourceRef">Source document / reference</label><input id="sourceRef" maxlength="160"></div>
+</div>
+<label for="purpose">Payment purpose / description</label><textarea id="purpose" maxlength="1000" required></textarea>
+<p class="muted">Do not enter passwords, PINs, full card details or online banking credentials. Supplier settlements, statutory filing payments and expense-register entries remain in their existing specialist workflows.</p>
+<button id="submitRequest">Submit Payment Request</button></section>
+<section class="card noprint"><h2>Payment Register Filters</h2><div class="toolbar"><div><label for="statusFilter">Status</label><select id="statusFilter"><option value="">All statuses</option><option>submitted</option><option>approved</option><option>rejected</option><option>partially_paid</option><option>paid</option></select></div><div><label for="searchFilter">Search reference / payee / purpose</label><input id="searchFilter"></div><button id="applyFilter">Apply Filter</button><button id="clearFilter" class="secondary">Clear</button></div></section>
+<section class="card"><h2>Payment Requests and Approval History</h2><p class="muted">Approval is not a bank transfer. A payment is recorded as paid only when confirmed execution entries equal the approved amount.</p><div id="requestRows"><p class="muted">Loading…</p></div></section>
+<section class="card"><h2>Register Totals</h2><div id="totals" class="grid"></div></section>
+<p id="pageMsg" class="message noprint" role="status">Loading treasury records…</p>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script>
+"use strict";
+const db=window.supabase.createClient("https://nftxptjpgidcsgtaltjn.supabase.co","sb_publishable_9b9QzhXqSJflCKDUc2sQnA_p4f0pblV");
+const $=id=>document.getElementById(id);let role="",user=null,records=[];
+function msg(t,c=""){const e=$("pageMsg");e.textContent=t;e.className="message noprint "+c}
+function money(v){return "₦"+Number(v||0).toLocaleString("en-NG",{minimumFractionDigits:2,maximumFractionDigits:2})}
+function date(v){return v?new Date(v).toLocaleDateString("en-NG"):"—"}
+function el(tag,value,cls=""){const n=document.createElement(tag);n.textContent=value??"—";if(cls)n.className=cls;return n}
+function btn(label,fn,cls=""){const b=el("button",label,cls);b.type="button";b.onclick=fn;return b}
+async function rpc(name,args){const {data,error}=await db.rpc(name,args);if(error)throw error;return data}
+function render(){
+ const status=$("statusFilter").value,term=$("searchFilter").value.trim().toLowerCase();
+ const list=records.filter(r=>(!status||r.request_status===status)&&(!term||[r.payment_request_ref,r.payee_name,r.payment_purpose,r.source_reference].join(" ").toLowerCase().includes(term)));
+ const root=$("requestRows");root.replaceChildren();
+ if(!list.length){root.append(el("p","No general payment requests match the selected filter.","muted"))}
+ list.forEach(r=>{
+  const c=el("div","");c.className="record";
+  c.append(el("h3",r.payment_request_ref+" · "+r.request_status.toUpperCase()));
+  c.append(el("p","Payee: "+r.payee_name+" · Amount: "+money(r.amount)+" · Category: "+r.payment_category));
+  c.append(el("p","Purpose: "+r.payment_purpose));
+  c.append(el("p","Payee bank: "+(r.payee_bank_name||"—")+" · Masked account: "+(r.payee_account_masked||"—")+" · Due: "+date(r.due_date)));
+  c.append(el("p","Source: "+(r.source_reference||"—")+" · Submitted: "+(r.submitted_at?new Date(r.submitted_at).toLocaleString():"—")));
+  c.append(el("p","Decision: "+(r.approval_decision||"Pending")+" · Approver note: "+(r.approval_note||"—")+" · Decided: "+(r.decided_at?new Date(r.decided_at).toLocaleString():"—")));
+  const executions=Array.isArray(r.executions)?r.executions:[];
+  c.append(el("h4","Confirmed payment executions"));
+  if(!executions.length)c.append(el("p","No execution recorded.","muted"));
+  executions.forEach(x=>c.append(el("p",money(x.executed_amount)+" · "+date(x.execution_date)+" · "+x.payment_channel+" · Bank ref: "+x.bank_reference+" · Evidence: "+(x.evidence_reference||"Document attached")+" · Journal: "+(x.journal_id||"Not linked"))));
+  if(role==="super_admin"&&["submitted","under_review"].includes(r.request_status)&&r.requested_by!==user.id){
+    c.append(btn("Approve",()=>decide(r,"approved"),""));
+    c.append(btn("Reject",()=>decide(r,"rejected"),"danger"));
+  }
+  if(["finance_admin","super_admin"].includes(role)&&["approved","partially_paid"].includes(r.request_status)){
+    c.append(btn("Record Confirmed Payment",()=>showExecution(r),""));
+  }
+  root.append(c);
+ });
+ const total=list.reduce((s,r)=>s+Number(r.amount||0),0);
+ const paid=list.reduce((s,r)=>s+(r.executions||[]).filter(x=>x.execution_status==="confirmed").reduce((a,x)=>a+Number(x.executed_amount||0),0),0);
+ const t=$("totals");t.replaceChildren();
+ [["Requests",list.length],["Requested amount",money(total)],["Confirmed executions",money(paid)],["Outstanding approved",money(list.filter(r=>["approved","partially_paid"].includes(r.request_status)).reduce((s,r)=>s+Math.max(0,Number(r.amount)-((r.executions||[]).filter(x=>x.execution_status==="confirmed").reduce((a,x)=>a+Number(x.executed_amount||0),0))),0))]].forEach(([k,v])=>{const d=el("div","");d.className="record";d.append(el("span",k,"muted"),el("h3",String(v)));t.append(d)});
+}
+async function load(){try{records=await rpc("ft_list_general_payment_requests",{});if(!Array.isArray(records))records=[];render();msg("General treasury payment register loaded.","success")}catch(e){msg(e.message||"Unable to load payment register.","error")}}
+async function decide(r,decision){const note=prompt(decision==="approved"?"Approval note / authorisation basis:":"Reason for rejection:");if(!note||!note.trim())return;try{await rpc("ft_decide_general_payment_request",{p_request_id:r.id,p_decision:decision,p_note:note.trim()});msg("Payment request "+decision+". No bank transfer was initiated.","success");await load()}catch(e){msg(e.message,"error")}}
+async function showExecution(r){
+ const amount=prompt("Amount confirmed paid (NGN). Do not record a planned or uncompleted transfer:");if(amount===null)return;
+ const dateValue=prompt("Actual payment date (YYYY-MM-DD):");if(!dateValue)return;
+ const channel=prompt("Payment channel (e.g. bank transfer):");if(!channel)return;
+ const ref=prompt("Bank transaction reference:");if(!ref)return;
+ const evidence=prompt("Evidence document ID or secure evidence storage reference:");if(!evidence)return;
+ const journal=prompt("Posted bookkeeping journal UUID (optional; leave blank if not yet linked):");
+ if(!Number.isFinite(Number(amount))||Number(amount)<=0){msg("Enter a valid positive payment amount.","error");return}
+ try{await rpc("ft_record_general_payment_execution",{p_request_id:r.id,p_executed_amount:Number(amount),p_execution_date:dateValue,p_payment_channel:channel.trim(),p_bank_reference:ref.trim(),p_evidence_reference:evidence.trim(),p_evidence_document_id:null,p_journal_id:journal&&journal.trim()?journal.trim():null});msg("Confirmed payment execution recorded. No bank transfer was initiated by FrostTech.","success");await load()}catch(e){msg(e.message,"error")}
+}
+$("submitRequest").onclick=async()=>{
+ const b=$("submitRequest");b.disabled=true;
+ try{const id=await rpc("ft_prepare_general_payment_request",{p_payee_name:$("payee").value.trim(),p_amount:Number($("amount").value),p_payment_purpose:$("purpose").value.trim(),p_payment_category:$("category").value,p_payee_bank_name:$("bankName").value.trim()||null,p_payee_account_masked:$("accountMasked").value.trim()||null,p_bank_account_id:null,p_due_date:$("dueDate").value||null,p_source_reference:$("sourceRef").value.trim()||null,p_supporting_document_id:null});$("payee").value="";$("amount").value="";$("purpose").value="";$("bankName").value="";$("accountMasked").value="";$("dueDate").value="";$("sourceRef").value="";msg("Payment request submitted for Super Administrator approval. No payment was initiated.","success");await load()}catch(e){msg(e.message,"error")}finally{b.disabled=false}
+};
+$("refresh").onclick=load;$("applyFilter").onclick=render;$("clearFilter").onclick=()=>{$("statusFilter").value="";$("searchFilter").value="";render()};$("searchFilter").onkeydown=e=>{if(e.key==="Enter")render()};$("print").onclick=()=>window.print();$("logout").onclick=async()=>{await db.auth.signOut();location.href="finance-admin.html"};
+(async()=>{try{const {data:{user:u},error}=await db.auth.getUser();if(error)throw error;if(!u)throw new Error("Sign in through Finance Administration first.");user=u;role=await rpc("admin_get_my_role",{});if(!["finance_admin","super_admin"].includes(role))throw new Error("Finance Administrator or Super Administrator access required.");$("access").textContent="Access granted."; $("access").className="message success";$("identity").textContent=u.email+" · "+(role==="super_admin"?"Super Administrator":"Finance Administrator");await load()}catch(e){$("access").textContent=e.message;$("access").className="message error";$("prepareCard").classList.add("hidden");msg(e.message,"error")}})();
+</script></body></html>
