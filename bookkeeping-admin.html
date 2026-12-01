@@ -854,11 +854,18 @@ function renderCashBankPosition(){
  });
  const bankTotal=bankRows.reduce((sum,r)=>sum+(r.ledgerBalance===null?0:r.ledgerBalance),0);
  const total=bankTotal+cashOnHand;
+ const postedJournalIds=new Set(journalsCache.filter(j=>j.status==="posted").map(j=>j.id));
+ const postedLineIds=new Set(linesCache.filter(line=>postedJournalIds.has(line.journal_id)).map(line=>line.id));
+ const postedBankMovements=bankTransactionsCache.filter(tx=>tx.matched_journal_line_id&&postedLineIds.has(tx.matched_journal_line_id));
+ const postedReceipts=postedBankMovements.reduce((sum,tx)=>sum+Number(tx.credit||0),0);
+ const postedPayments=postedBankMovements.reduce((sum,tx)=>sum+Number(tx.debit||0),0);
  const latestPostedDate=journalsCache.filter(j=>j.status==="posted").map(j=>j.entry_date).sort().slice(-1)[0]||"No posted journal date";
  const metrics=[
   ["Cash on Hand",money(cashOnHand)],
   ["Bank Ledger Balance",money(bankTotal)],
   ["Total Recorded Cash and Bank",money(total)],
+  ["Posted Bank Receipts",money(postedReceipts)],
+  ["Posted Bank Payments",money(postedPayments)],
   ["Latest Posted Journal",latestPostedDate]
  ];
  metrics.forEach(([label,value])=>{const card=el("div","record");card.append(el("div","muted",label),el("strong","",value));root.append(card);});
