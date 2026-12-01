@@ -96,7 +96,7 @@
   </div>
   <div id="bookkeepingViews"></div>
 </div>
-<section class="card" id="accountingPeriodSection"><h2>Accounting period</h2><label>Review accounting period<select id="reviewPeriod" class="field"></select></label><div id="periodInfo" class="message">Loading accounting period…</div><p class="muted">The selected period sets the default date range for period-based registers and reports. Individual date filters can still be changed or cleared.</p></section>
+<section class="card" id="accountingPeriodSection"><h2>Accounting period</h2><label>Review accounting period<select id="reviewPeriod" class="field"></select></label><div id="periodInfo" class="message">Loading accounting period…</div><p class="muted">The selected period sets the default date range for period-based registers and reports. Individual date filters can still be changed or cleared.</p><div id="periodManagement" class="record hidden"><h3>Accounting Period Management · Super Administrator</h3><p class="muted">Create a new non-overlapping accounting period. Existing periods and posted financial records are preserved. Closed periods cannot be edited or reopened through this screen.</p><div class="grid"><label>Period name<input id="newPeriodName" class="field" maxlength="120" placeholder="e.g. FY2027"></label><label>Start date<input id="newPeriodStart" class="field" type="date"></label><label>End date<input id="newPeriodEnd" class="field" type="date"></label></div><p><button type="button" id="createAccountingPeriod">Create Accounting Period</button></p><div id="periodManagementMessage" class="message">Only the Super Administrator can create accounting periods.</div><h3>Existing Period Register</h3><div id="periodRegister"></div></div></section>
 <section class="card" id="bookkeepingSummarySection"><h2>Bookkeeping control summary</h2><p class="muted">Only posted journal entries form the official ledger balances. Draft entries remain pending and are displayed separately below.</p><div id="metrics" class="grid"></div></section>
 <section class="card" id="journalPreparation"><h2>Prepare Journal Entry</h2><p class="muted">Finance Admin prepares and submits journals. Submission does not post to the ledger.</p><div id="prepareAccess" class="message">Checking access…</div><div id="journalForm" class="hidden"><p><label>Entry date <input id="entryDate" class="field" type="date"></label></p><p><label>Accounting period <select id="entryPeriod" class="field"></select></label></p><p><label>Description <input id="entryDescription" class="field" maxlength="240"></label></p><p><label>Transaction source reference (required) <input id="entryReference" class="field" maxlength="100" required placeholder="Bank transaction reference, receipt number or supporting document reference"></label></p><p class="muted">Use a traceable reference to the original transaction evidence. Journals cannot be submitted without it.</p><div id="entryLines"></div><div class="toolbar"><button id="addLine" type="button" class="secondary">Add line</button><strong id="entryTotals">Debits ₦0.00 · Credits ₦0.00</strong></div><p><button id="submitJournal" type="button">Save and Submit for Review</button></p><p id="formMessage" class="message">At least two lines are required; total debits must equal total credits.</p></div></section>
 <section class="card" id="journalApprovalSection"><h2>Super Administrator Review &amp; Posting</h2><p class="muted">Approval and posting are separate actions. Only posted journals enter official ledger reports.</p><div id="approvalAccess" class="message">Checking access…</div><div id="approvalQueue"></div><div id="confirmPanel" class="card hidden"><strong id="confirmText">Confirm action</strong><label id="journalRejectionBox" class="hidden">Reason for rejection<textarea id="journalRejectionReason" class="field" rows="3" maxlength="1000" placeholder="Explain why this journal is being rejected"></textarea></label><p class="toolbar"><button id="confirmYes" type="button">Confirm</button><button id="confirmNo" type="button" class="secondary">Cancel</button></p></div></section><section class="card" id="financialReports"><h2>Financial Statements and Management Reporting</h2><p class="muted">Official reports are calculated by the secured production reporting function from posted journal entries only. Draft, submitted, approved-but-unposted and rejected entries are excluded.</p><p class="muted">Trial Balance and Balance Sheet are cumulative as at the selected period end. Profit and Loss and cash movements use the selected period.</p><p><button id="runReports" type="button">Refresh Reports</button></p><div id="reportNotice" class="message">Reports have not yet been calculated.</div><h3>Management Summary</h3><div id="managementSummary" class="grid"></div><h3>Trial Balance — Cumulative as at period end</h3><div id="trialBalance"></div><h3>Profit and Loss — Selected period</h3><div id="profitLoss"></div><h3>Balance Sheet — As at period end</h3><div id="balanceSheet"></div><h3>Cash Movement Analysis — Account-based classification</h3><div id="cashFlow"></div><p class="muted">Cash movements are classified using mapped chart-of-account codes. Unmapped counterpart movements are shown separately. This is a ledger-based direct cash movement analysis, not a complete indirect-method IAS 7 statement.</p></section><section class="card" id="chartOfAccountsSection"><h2>Chart of Accounts</h2><div id="accounts"></div></section>
@@ -752,10 +752,31 @@ async function saveLoanRegister(){
  finally{$("saveLoanRegister").disabled=false;}
 }
 const reviewDateFilterPairs=[["journalFromDate","journalToDate"],["ledgerFrom","ledgerTo"],["bankFromDate","bankToDate"],["disbFromDate","disbToDate"],["expenseFromDate","expenseToDate"],["incomeFromDate","incomeToDate"],["arFrom","arTo"],["apFrom","apTo"],["ssFrom","ssTo"]];
+async function createAccountingPeriod(){
+ if(activeRole!=="super_admin")return;
+ const name=$("newPeriodName").value.trim(),start=$("newPeriodStart").value,end=$("newPeriodEnd").value,button=$("createAccountingPeriod"),message=$("periodManagementMessage");
+ if(!name||!start||!end||end<start){message.textContent="Enter a period name and a valid start and end date.";message.className="message error";return;}
+ button.disabled=true;message.textContent="Creating accounting period…";message.className="message";
+ try{
+  const {data,error}=await db.rpc("ft_create_bookkeeping_period",{p_period_name:name,p_start_date:start,p_end_date:end});
+  if(error)throw error;
+  message.textContent="Accounting period created successfully. Existing periods and financial records were not changed.";message.className="message success";
+  $("newPeriodName").value="";$("newPeriodStart").value="";$("newPeriodEnd").value="";
+  await load();
+  if(data?.period_id){selectedAccountingPeriodId=data.period_id;populateReviewPeriodOptions();applyReviewPeriodFilters();populateReportPeriods();}
+ }catch(e){message.textContent="Accounting period was not created: "+(e.message||"Unknown error");message.className="message error";}
+ finally{button.disabled=false;}
+}
+function renderAccountingPeriodRegister(){
+ const root=$("periodRegister");if(!root)return;
+ const rows=periodsCache.map(p=>[p.period_name,p.start_date,p.end_date,(p.status||"").toUpperCase(),p.status==="closed"?"Closed · protected":"Open · available for posting"]);
+ renderTable(root,["Period","Start Date","End Date","Status","Control"],rows,"No accounting periods have been configured.");
+}
 function populateReviewPeriodOptions(){
  const select=$("reviewPeriod"),previous=selectedAccountingPeriodId;select.replaceChildren();
  periodsCache.forEach(p=>{const o=el("option","",p.period_name+" · "+p.start_date+" to "+p.end_date+" · "+p.status.toUpperCase());o.value=p.id;select.append(o);});
  if(periodsCache.some(p=>p.id===previous))select.value=previous;
+ renderAccountingPeriodRegister();
 }
 function updateReviewPeriodInfo(){
  const period=periodsCache.find(p=>p.id===selectedAccountingPeriodId);
@@ -1135,7 +1156,9 @@ async function init(){
   if(unavailable.length){$("workspace").classList.add("hidden");showMessage("Production sign-in and role checks passed, but the bookkeeping database is not yet ready. Required tables are missing or not accessible: "+unavailable.join(", ")+". No bookkeeping records have been changed. The database release must be completed and verified before this workspace can be used.","error");return;}
   $("financialReports").classList.toggle("hidden",!canReadReports);$("generalLedgerSection").classList.toggle("hidden",!canReadReports);
   $("documentPermission").textContent=canManageDocuments?"Document management permission: enabled. Document upload controls are not exposed on this bookkeeping page yet.":"Document management permission: not assigned to this account.";
-  $("prepareAccess").textContent=canPrepare?"Journal preparation is available.":"This account has read-only bookkeeping access.";
+  $("periodManagement").classList.toggle("hidden",role!=="super_admin");
+   $("periodManagementMessage").textContent=role==="super_admin"?"Super Administrator access granted. New periods must not overlap existing periods.":"Period creation is restricted to the Super Administrator.";
+   $("prepareAccess").textContent=canPrepare?"Journal preparation is available.":"This account has read-only bookkeeping access.";
   $("journalForm").classList.toggle("hidden",!canPrepare);
   $("approvalAccess").textContent=role==="super_admin"?"Super Administrator approval and posting controls are enabled.":"Approval and posting are restricted to the Super Administrator.";
 
@@ -1154,6 +1177,7 @@ $("printDashboard").addEventListener("click",()=>printBookkeeping("dashboard"));
 $("printCurrent").addEventListener("click",()=>printBookkeeping("current"));
 $("printAll").addEventListener("click",()=>printBookkeeping("all"));
 $("refresh").addEventListener("click",load);
+ $("createAccountingPeriod").addEventListener("click",createAccountingPeriod);
 $("printCashBankPosition").addEventListener("click",()=>{document.body.classList.add("print-cash-bank");window.print();});
 ["journalSearch","journalStatusFilter","journalFromDate","journalToDate"].forEach(id=>$(id).addEventListener(id==="journalSearch"?"input":"change",renderJournalRegister));
 $("clearJournalFilters").addEventListener("click",()=>{$("journalSearch").value="";$("journalStatusFilter").value="";$("journalFromDate").value="";$("journalToDate").value="";renderJournalRegister();});
