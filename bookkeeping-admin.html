@@ -757,15 +757,37 @@ async function createAccountingPeriod(){
  const name=$("newPeriodName").value.trim(),start=$("newPeriodStart").value,end=$("newPeriodEnd").value,button=$("createAccountingPeriod"),message=$("periodManagementMessage");
  if(!name||!start||!end||end<start){message.textContent="Enter a period name and a valid start and end date.";message.className="message error";return;}
  button.disabled=true;message.textContent="Creating accounting period…";message.className="message";
+ let createdPeriodId=null;
  try{
   const {data,error}=await db.rpc("ft_create_bookkeeping_period",{p_period_name:name,p_start_date:start,p_end_date:end});
   if(error)throw error;
-  message.textContent="Accounting period created successfully. Existing periods and financial records were not changed.";message.className="message success";
+  createdPeriodId=data?.period_id||null;
   $("newPeriodName").value="";$("newPeriodStart").value="";$("newPeriodEnd").value="";
-  await load();
-  if(data?.period_id){selectedAccountingPeriodId=data.period_id;populateReviewPeriodOptions();applyReviewPeriodFilters();populateReportPeriods();}
- }catch(e){message.textContent="Accounting period was not created: "+(e.message||"Unknown error");message.className="message error";}
- finally{button.disabled=false;}
+  message.textContent="Accounting period created successfully. Existing periods and financial records were not changed.";message.className="message success";
+ }catch(e){
+  message.textContent="Accounting period was not created: "+(e.message||"Unknown error");message.className="message error";
+  button.disabled=false;
+  return;
+ }
+ if(createdPeriodId){
+  try{
+   await load();
+   if(periodsCache.some(p=>p.id===createdPeriodId)){
+    selectedAccountingPeriodId=createdPeriodId;
+    populateReviewPeriodOptions();
+    applyReviewPeriodFilters();
+    message.textContent="Accounting period created successfully and added to the Period Register. Existing periods and financial records were not changed.";
+    message.className="message success";
+   }else{
+    message.textContent="Accounting period was created successfully, but the refreshed register has not yet confirmed it. Use Refresh Bookkeeping; do not create it again.";
+    message.className="message";
+   }
+  }catch(refreshError){
+   message.textContent="Accounting period was created successfully, but the page refresh failed: "+(refreshError.message||"Unknown refresh error")+". Use Refresh Bookkeeping; do not create it again.";
+   message.className="message";
+  }
+ }
+ button.disabled=false;
 }
 function renderAccountingPeriodRegister(){
  const root=$("periodRegister");if(!root)return;
@@ -789,7 +811,7 @@ function applyReviewPeriodFilters(){
  updateReviewPeriodInfo();
 }
 function populateReportPeriods(){
- const select=$("reportPeriod");select.replaceChildren();
+ const select=$("reportPeriod");if(!select)return;select.replaceChildren();
  periodsCache.forEach(p=>{const o=el("option","",p.period_name+" · "+p.start_date+" to "+p.end_date);o.value=p.id;select.append(o);});
  const current=periodsCache.find(p=>p.status==="open")||periodsCache[0];if(current)select.value=current.id;
 }
