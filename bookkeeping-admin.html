@@ -101,6 +101,7 @@
 <section class="card" id="journalRegisterSection"><h2>Journal Register</h2><p class="muted">Search journal numbers, descriptions and references. Filter by workflow status and entry date. The register also shows who prepared, submitted, approved and posted each journal.</p><div class="grid"><label>Search<input id="journalSearch" class="field" type="search" placeholder="Entry number, description or reference"></label><label>Status<select id="journalStatusFilter" class="field"><option value="">All statuses</option><option value="draft">Draft</option><option value="submitted">Submitted</option><option value="approved">Approved</option><option value="posted">Posted</option><option value="rejected">Rejected</option></select></label><label>From date<input id="journalFromDate" class="field" type="date"></label><label>To date<input id="journalToDate" class="field" type="date"></label></div><p class="toolbar"><button id="clearJournalFilters" type="button" class="secondary">Clear Filters</button><span id="journalFilterCount" class="muted"></span></p><div id="journals"></div></section>
 <section class="card" id="generalLedgerSection"><h2>General Ledger</h2><p class="muted">Account-by-account posted transactions with opening balance, debit and credit movements, and closing balance. Unposted journals are excluded at database level.</p><div class="grid"><label>Account<select id="ledgerAccount" class="field"></select></label><label>From date<input id="ledgerFrom" class="field" type="date"></label><label>To date<input id="ledgerTo" class="field" type="date"></label></div><p><button id="runGeneralLedger" type="button">Refresh General Ledger</button></p><div id="ledgerSummary" class="message">Select an account to view its ledger.</div><div id="generalLedgerRows"></div></section>
 
+<section class="card" id="cashBankPositionSection"><h2>Cash and Bank Position</h2><p class="muted">Read-only position calculated from posted General Ledger entries. Statement balances and reconciliation status are shown separately as supporting evidence.</p><div id="cashBankPositionNotice" class="message">Position will load with the bookkeeping records.</div><div id="cashBankPositionSummary" class="grid"></div><h3>Bank Account Position</h3><div id="cashBankPositionRows"></div><p class="muted">This is the latest recorded ledger position, not a live bank feed or confirmation of today’s cleared bank balance. Unmatched statement items and unposted journals do not change the official ledger position.</p></section>
 <section class="card" id="bankRegisterSection"><h2>Bank Register</h2><p class="muted">Bank statement movements linked to their existing journal lines. Only transactions matched to posted journals affect the official running balance; unmatched or unposted items remain visible separately.</p><div class="grid"><label>Bank account<select id="bankAccountFilter" class="field"></select></label><label>Search<input id="bankSearch" class="field" type="search" placeholder="Description, reference or journal number"></label><label>From date<input id="bankFromDate" class="field" type="date"></label><label>To date<input id="bankToDate" class="field" type="date"></label></div><p class="toolbar"><button id="clearBankFilters" type="button" class="secondary">Clear Filters</button><span id="bankFilterCount" class="muted"></span></p><div id="bankSummary"></div><div id="bankTransactions"></div></section>
 <section class="card" id="financialReconciliationSection"><h2>Financial Reconciliation Records</h2><p class="muted">Prepare a period-end reconciliation using the existing bank statement, bank account and posted General Ledger. The ledger balance and variance are calculated by the database. Finance may prepare and submit; only the Super Administrator may independently approve. Approved records are locked.</p><div id="reconciliationAccess" class="message">Checking reconciliation access…</div><div id="reconciliationForm" class="hidden"><h3>Prepare bank reconciliation</h3><div class="grid"><label>Bank account<select id="reconBankAccount" class="field"></select></label><label>Period start<input id="reconPeriodStart" class="field" type="date"></label><label>Period end<input id="reconPeriodEnd" class="field" type="date"></label><label>Supporting bank statement<select id="reconDocument" class="field"></select></label></div><p class="muted" id="reconEvidenceNote">Select the bank account and uploaded statement. The statement's recorded opening and closing balances will be used automatically.</p><p><button id="saveReconciliationDraft" type="button">Save Reconciliation Draft</button></p><p id="reconciliationFormMessage" class="message">Drafts do not change bank balances or journal entries. Submit only after checking the statement evidence and period.</p></div><div class="grid" id="reconciliationSummary"></div><div id="reconciliationRows"></div></section>
 <section class="card" id="disbursementRegisterSection"><h2>Disbursement Register</h2><p class="muted">A consolidated register of outgoing bank-statement movements linked to their existing journal lines and bookkeeping records. Only matched transactions against posted journals are included in posted disbursement totals. This register does not initiate payments, create journal entries or duplicate bank statement records.</p><div id="disbursementSummary" class="grid"></div><div class="grid"><label>Bank account<select id="disbBankAccountFilter" class="field"></select></label><label>Search<input id="disbSearch" class="field" type="search" placeholder="Payee, description, reference or journal"></label><label>Match status<select id="disbStatusFilter" class="field"><option value="">All match statuses</option><option value="posted">Matched · Posted</option><option value="unposted">Matched · Not Posted</option><option value="unmatched">Unmatched</option></select></label><label>From date<input id="disbFromDate" class="field" type="date"></label><label>To date<input id="disbToDate" class="field" type="date"></label></div><p class="toolbar"><button id="clearDisbursementFilters" type="button" class="secondary">Clear Filters</button><span id="disbursementFilterCount" class="muted"></span></p><div id="disbursementRows"></div></section>
@@ -199,7 +200,7 @@ async function load(){
   [["Active accounts",active.length],["Open accounting periods",periods.filter(p=>p.status==="open").length],["Draft journal entries",draft.length],["Posted journal entries",posted.length],["Rejected duplicate drafts",rejected.length],["Expense records",expenses.length],["Income records",incomes.length],["Receivable records",receivables.length],["Payable records",payables.length],["Shareholder loan records",loans.length]].forEach(([label,value])=>{const m=el("div","metric");m.append(el("span","muted",label),el("strong","",String(value)));metrics.append(m);});
   const accountNames=new Map(accounts.map(a=>[a.id,a.code+" · "+a.name]));
   renderJournalRegister();
-  const bankSelect=$("bankAccountFilter");bankSelect.replaceChildren();const allOption=el("option","","All bank accounts");allOption.value="";bankSelect.append(allOption);bankAccountsCache.forEach(a=>{const op=el("option","",a.bank_name+" · "+a.account_name+" (••"+(a.account_number_last4||"----")+")");op.value=a.id;bankSelect.append(op);});if(bankAccountsCache.length)bankSelect.value=bankAccountsCache[0].id;renderBankRegister();const disbBankSelect=$("disbBankAccountFilter");disbBankSelect.replaceChildren();const disbAll=el("option","","All bank accounts");disbAll.value="";disbBankSelect.append(disbAll);bankAccountsCache.forEach(a=>{const op=el("option","",a.bank_name+" · "+a.account_name+" (••"+(a.account_number_last4||"----")+")");op.value=a.id;disbBankSelect.append(op);});renderDisbursementRegister();
+  const bankSelect=$("bankAccountFilter");bankSelect.replaceChildren();const allOption=el("option","","All bank accounts");allOption.value="";bankSelect.append(allOption);bankAccountsCache.forEach(a=>{const op=el("option","",a.bank_name+" · "+a.account_name+" (••"+(a.account_number_last4||"----")+")");op.value=a.id;bankSelect.append(op);});if(bankAccountsCache.length)bankSelect.value=bankAccountsCache[0].id;renderBankRegister();renderCashBankPosition();const disbBankSelect=$("disbBankAccountFilter");disbBankSelect.replaceChildren();const disbAll=el("option","","All bank accounts");disbAll.value="";disbBankSelect.append(disbAll);bankAccountsCache.forEach(a=>{const op=el("option","",a.bank_name+" · "+a.account_name+" (••"+(a.account_number_last4||"----")+")");op.value=a.id;disbBankSelect.append(op);});renderDisbursementRegister();
   populateReconciliationOptions();renderFinancialReconciliations();
   renderExpenseRegister();
   populateIncomeAccountOptions();
@@ -828,6 +829,50 @@ async function calculateReports(){
  }
 }
 
+function postedLedgerAccountBalance(accountId){
+ const account=accountsCache.find(a=>a.id===accountId);
+ if(!account)return 0;
+ let debit=0,credit=0;
+ const postedIds=new Set(journalsCache.filter(j=>j.status==="posted").map(j=>j.id));
+ linesCache.filter(line=>line.account_id===accountId&&postedIds.has(line.journal_id)).forEach(line=>{debit+=Number(line.debit||0);credit+=Number(line.credit||0);});
+ return account.account_type==="asset"||account.account_type==="expense"?debit-credit:credit-debit;
+}
+function renderCashBankPosition(){
+ const root=$("cashBankPositionSummary"),notice=$("cashBankPositionNotice");
+ root.replaceChildren();
+ const cashAccount=accountsCache.find(a=>a.code==="1010"),cashOnHand=cashAccount?postedLedgerAccountBalance(cashAccount.id):0;
+ const activeBanks=bankAccountsCache.filter(a=>a.is_active);
+ const bankRows=activeBanks.map(bank=>{
+  const ledgerAccount=accountsCache.find(a=>a.id===bank.ledger_account_id);
+  const ledgerBalance=ledgerAccount?postedLedgerAccountBalance(ledgerAccount.id):null;
+  const recon=reconciliationsCache.filter(r=>r.bank_account_id===bank.id).slice().sort((a,b)=>String(b.period_end).localeCompare(String(a.period_end)))[0]||null;
+  const statementDocs=bankStatementDocsCache.filter(d=>d.related_record_id===bank.id&&d.document_type==="bank_statement"&&d.statement_closing_balance!==null&&d.statement_closing_balance!==undefined).slice().sort((a,b)=>String(b.document_date||"").localeCompare(String(a.document_date||""))||String(b.created_at||"").localeCompare(String(a.created_at||"")));
+  const latestDoc=statementDocs[0]||null;
+  return {bank,ledgerBalance,recon,latestDoc};
+ });
+ const bankTotal=bankRows.reduce((sum,r)=>sum+(r.ledgerBalance===null?0:r.ledgerBalance),0);
+ const total=bankTotal+cashOnHand;
+ const latestPostedDate=journalsCache.filter(j=>j.status==="posted").map(j=>j.entry_date).sort().slice(-1)[0]||"No posted journal date";
+ const metrics=[
+  ["Cash on Hand",money(cashOnHand)],
+  ["Bank Ledger Balance",money(bankTotal)],
+  ["Total Recorded Cash and Bank",money(total)],
+  ["Latest Posted Journal",latestPostedDate]
+ ];
+ metrics.forEach(([label,value])=>{const card=el("div","record");card.append(el("div","muted",label),el("strong","",value));root.append(card);});
+ const lines=bankRows.map(({bank,ledgerBalance,recon,latestDoc})=>{
+  const statement=recon?Number(recon.statement_closing_balance):latestDoc?Number(latestDoc.statement_closing_balance):null;
+  const difference=recon?Number(recon.difference):statement!==null&&ledgerBalance!==null?ledgerBalance-statement:null;
+  const statementDate=recon?recon.period_end:latestDoc?(latestDoc.document_date||"Recorded statement"):"Not recorded";
+  const status=recon?(String(recon.status).toUpperCase()+(recon.status==="approved"?"": " · REVIEW REQUIRED")):latestDoc?"Statement uploaded · no reconciliation record":"No statement evidence";
+  return [bank.bank_name+" · "+bank.account_name+" (••"+(bank.account_number_last4||"----")+")",ledgerBalance===null?"Ledger account unavailable":money(ledgerBalance),statement===null?"Not recorded":money(statement),statementDate,status,difference===null?"Not comparable":money(difference)];
+ });
+ renderTable($("cashBankPositionRows"),["Bank Account","Posted Ledger Balance","Latest Statement Closing","Statement / Reconciliation Date","Reconciliation Status","Ledger Less Statement"],lines,"No active bank accounts are configured.");
+ const hasPending=reconciliationsCache.some(r=>r.status==="submitted"||r.status==="draft");
+ const hasNoStatement=bankRows.some(r=>!r.recon&&!r.latestDoc);
+ notice.textContent="Position calculated from posted journals through "+latestPostedDate+". "+(hasPending?"At least one bank reconciliation is awaiting review or remains a draft. ":"")+(hasNoStatement?"At least one active bank account has no recorded statement evidence. ":"")+"Figures are ledger-based; check the latest statement and approved reconciliation before treating them as cleared funds.";
+ notice.className="message "+(hasPending||hasNoStatement?"":"success");
+}
 function bankOpeningBalance(accountId){
  const docs=bankStatementDocsCache.filter(d=>d.related_record_id===accountId&&d.document_type==="bank_statement"&&d.storage_path&&d.statement_opening_balance!==null&&d.statement_opening_balance!==undefined);
  docs.sort((a,b)=>String(b.document_date||"").localeCompare(String(a.document_date||""))||String(b.created_at||"").localeCompare(String(a.created_at||"")));
