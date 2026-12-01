@@ -186,7 +186,7 @@ function showMessage(message,kind){$("accessStatus").textContent=message;$("acce
 function renderTable(root,heads,rows,empty){root.replaceChildren();if(!rows.length){root.append(el("p","muted",empty));return;}const wrap=el("div","tablewrap"),t=el("table"),thead=el("thead"),hr=el("tr");heads.forEach(h=>hr.append(el("th","",h)));thead.append(hr);t.append(thead);const body=el("tbody");rows.forEach(row=>{const tr=el("tr");row.forEach(value=>{const td=el("td","");if(value instanceof Node)td.append(value);else td.textContent=value??"—";tr.append(td);});body.append(tr);});t.append(body);wrap.append(t);root.append(wrap);}
 let activeUser=null,activeRole=null,canPrepare=false,canReadReports=false,canManageDocuments=false,selectedAccountingPeriodId=null,reviewPeriodInitialized=false,accountsCache=[],periodsCache=[],journalsCache=[],linesCache=[],expensesCache=[],incomesCache=[],receivablesCache=[],receivableReceiptsCache=[],supplierInvoicesCache=[],payablesCache=[],payablePaymentsCache=[],loansCache=[],loanAgreementsCache=[],loanRepaymentsCache=[],loanEvidenceDocsCache=[],capitalCache=[],shareholdingsCache=[],generalLedgerCache=[],bankAccountsCache=[],bankTransactionsCache=[],bankStatementDocsCache=[],reconciliationsCache=[],supplierSettlementsCache=[],supplierSettlementPaymentsCache=[],sourceSupplierSettlementsCache=[],sourceSupplierDisbursementsCache=[],pendingAction=null;
 
-let adjustmentRowsCache=[],adjustmentDocumentsCache=[],pendingAdjustmentRejectId=null;
+let adjustmentRowsCache=[],adjustmentDocumentsCache=[],pendingAdjustmentRejectId=null,editingAdjustmentId=null;
 function populateAdjustmentOptions(){
  const period=$("adjustmentPeriod"),journal=$("adjustmentJournal"),doc=$("adjustmentDocument");
  if(!period||!journal||!doc)return;
@@ -210,6 +210,7 @@ function renderAdjustmentRegister(){
   if(a.rejection_reason)details.append(el("p","message error","Rejection: "+a.rejection_reason));
   const actions=el("div","toolbar");
   const addAction=(label,handler,cls="secondary")=>{const b=el("button",cls,label);b.type="button";b.addEventListener("click",handler);actions.append(b);};
+  if(canPrepare&&a.status==="draft")addAction("Edit Draft",()=>editAccountingAdjustment(a.id));
   if(canPrepare&&["draft","rejected"].includes(a.status))addAction(a.status==="rejected"?"Resubmit for Review":"Submit for Review",()=>submitAccountingAdjustment(a.id),"");
   if(activeRole==="super_admin"&&a.status==="submitted"){
    addAction("Approve",()=>approveAccountingAdjustment(a.id),"");
@@ -245,13 +246,24 @@ async function saveAccountingAdjustmentDraft(){
  if(journal.period_id!==periodId){message.textContent="The selected journal belongs to a different accounting period.";message.className="message error";return;}
  button.disabled=true;message.textContent="Saving adjustment draft…";message.className="message";
  try{
-  const {data,error}=await db.from("ft_bookkeeping_period_adjustments").insert({period_id:periodId,journal_id:journalId,adjustment_type:type,description,supporting_document_id:docId||null,status:"draft",prepared_by:activeUser.id}).select("id").single();
-  if(error)throw error;
-  $("adjustmentDescription").value="";$("adjustmentDocument").value="";
-  message.textContent="Adjustment draft saved. Reference: "+data.id+". It has not been submitted, approved or posted.";message.className="message success";
+  let adjustmentId=editingAdjustmentId;
+  if(adjustmentId){const {error}=await db.from("ft_bookkeeping_period_adjustments").update({adjustment_type:type,description,supporting_document_id:docId||null}).eq("id",adjustmentId).eq("status","draft");if(error)throw error;}
+  else{const {data,error}=await db.from("ft_bookkeeping_period_adjustments").insert({period_id:periodId,journal_id:journalId,adjustment_type:type,description,supporting_document_id:docId||null,status:"draft",prepared_by:activeUser.id}).select("id").single();if(error)throw error;adjustmentId=data.id;}
+  editingAdjustmentId=null;$("adjustmentDescription").value="";$("adjustmentDocument").value="";$("saveAdjustmentDraft").textContent="Save Adjustment Draft";
+  message.textContent="Adjustment draft saved. Reference: "+adjustmentId+". It has not been submitted, approved or posted.";message.className="message success";
   await loadAdjustmentRegister();
  }catch(e){message.textContent="Adjustment draft was not saved: "+(e.message||"Unknown error");message.className="message error";}
  finally{button.disabled=false;}
+}
+function editAccountingAdjustment(id){
+ const a=adjustmentRowsCache.find(x=>x.id===id);if(!a||a.status!=="draft"||!canPrepare)return;
+ editingAdjustmentId=id;$("adjustmentPeriod").value=a.period_id;populateAdjustmentOptions();
+ $("adjustmentJournal").value=a.journal_id;$("adjustmentType").value=a.adjustment_type;
+ $("adjustmentDocument").value=a.supporting_document_id||"";$("adjustmentDescription").value=a.description;
+ $("saveAdjustmentDraft").textContent="Update Adjustment Draft";
+ $("adjustmentFormMessage").textContent="Editing draft "+id+". Changes remain outside the posted ledger.";
+ $("adjustmentFormMessage").className="message";
+ $("adjustmentPreparationForm").scrollIntoView({behavior:"smooth",block:"start"});
 }
 async function submitAccountingAdjustment(id){
  if(!canPrepare)return;
@@ -279,7 +291,7 @@ async function load(){
   const [accountResult,periodResult,journalResult,lineResult,expenseResult,incomeResult,receivableResult,receivableReceiptResult,supplierInvoiceResult,payableResult,payablePaymentResult,supplierSettlementResult,supplierSettlementPaymentResult,sourceSettlementResult,sourceDisbursementResult,loanResult,loanAgreementResult,loanRepaymentResult,loanEvidenceResult,capitalResult,shareholdingResult,auditResult,ledgerResult,bankAccountResult,bankTransactionResult,bankDocumentResult,reconciliationResult]=await Promise.all([
    db.from("ft_bookkeeping_accounts").select("id,code,name,account_type,is_active").order("code"),
    db.from("ft_bookkeeping_periods").select("id,period_name,start_date,end_date,status,closed_at,closed_by").order("start_date",{ascending:false}),
-   db.from("ft_bookkeeping_journals").select("id,entry_number,entry_date,description,source_reference,status,created_at,prepared_by,submitted_at,approved_by,approved_at,posted_by,posted_at,rejected_by,rejected_at,rejection_reason").order("entry_date",{ascending:false}),
+   db.from("ft_bookkeeping_journals").select("id,entry_number,entry_date,description,source_reference,period_id,status,created_at,prepared_by,submitted_at,approved_by,approved_at,posted_by,posted_at,rejected_by,rejected_at,rejection_reason").order("entry_date",{ascending:false}),
    db.from("ft_bookkeeping_journal_lines").select("id,journal_id,account_id,line_description,debit,credit"),
    db.from("ft_bookkeeping_expenses").select("id,expense_date,payee,description,account_id,amount,payment_method,bank_transaction_id,journal_id,status,prepared_by,approved_by,approved_at,rejected_by,rejected_at,rejection_reason,payment_status,payment_date,payment_reference,payment_evidence_reference,payment_recorded_by,payment_recorded_at,created_at").order("expense_date",{ascending:false}),
    db.from("ft_bookkeeping_income").select("id,income_date,payer,description,account_id,amount,payment_method,bank_transaction_id,journal_id,status,recorded_by,created_at").order("income_date",{ascending:false}),
