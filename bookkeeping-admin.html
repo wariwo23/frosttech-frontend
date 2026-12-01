@@ -99,6 +99,34 @@
 <section class="card" id="accountingPeriodSection"><h2>Accounting period</h2><label>Review accounting period<select id="reviewPeriod" class="field"></select></label><div id="periodInfo" class="message">Loading accounting period…</div><p class="muted">The selected period sets the default date range for period-based registers and reports. Individual date filters can still be changed or cleared.</p><div id="periodManagement" class="record hidden"><h3>Accounting Period Management · Super Administrator</h3><p class="muted">Create non-overlapping accounting periods. Closed periods are protected from journal changes. Reopening is available only through the separately audited Super Administrator control below.</p><div class="grid"><label>Period name<input id="newPeriodName" class="field" maxlength="120" placeholder="e.g. FY2027"></label><label>Start date<input id="newPeriodStart" class="field" type="date"></label><label>End date<input id="newPeriodEnd" class="field" type="date"></label></div><p><button type="button" id="createAccountingPeriod">Create Accounting Period</button></p><div id="periodManagementMessage" class="message">Only the Super Administrator can create accounting periods.</div><h3>Existing Period Register</h3><div id="periodRegister"></div><h3>Period Closing Readiness · Super Administrator</h3><p class="muted">Review every outstanding year-end requirement before authorising closure. The system will refuse closure while any blocker remains.</p><div id="periodCloseReadiness" class="message">Loading period close readiness…</div><label>Typed closure confirmation<input id="periodCloseConfirmation" class="field" maxlength="180" placeholder="Enter CLOSE followed by the exact period name"></label><p><button type="button" id="closeAccountingPeriod" class="secondary" disabled>Authorise Period Closure</button></p><div id="periodCloseMessage" class="message">Closure is disabled until readiness checks pass and the exact confirmation is entered.</div><h3>Period Closure History</h3><div id="periodCloseHistory"></div><h3>Controlled Reopening · Super Administrator</h3><p class="muted">Reopening is exceptional. Enter a documented reason of at least 20 characters. The action is recorded in an immutable control history; existing journal records are not altered.</p><label>Reason for reopening<input id="periodReopenReason" class="field" maxlength="1000" placeholder="Explain why this closed period must be reopened"></label><p><button type="button" id="reopenAccountingPeriod" class="secondary">Reopen Selected Closed Period</button></p><div id="periodReopenMessage" class="message">Select a closed period above to enable controlled reopening.</div><h3>Period Control History</h3><div id="periodControlHistory"></div></div></section>
 <section class="card" id="bookkeepingSummarySection"><h2>Bookkeeping control summary</h2><p class="muted">Only posted journal entries form the official ledger balances. Draft entries remain pending and are displayed separately below.</p><div id="metrics" class="grid"></div></section>
 <section class="card" id="journalPreparation"><h2>Prepare Journal Entry</h2><p class="muted">Finance Admin prepares and submits journals. Submission does not post to the ledger.</p><div id="prepareAccess" class="message">Checking access…</div><div id="journalForm" class="hidden"><p><label>Entry date <input id="entryDate" class="field" type="date"></label></p><p><label>Accounting period <select id="entryPeriod" class="field"></select></label></p><p><label>Description <input id="entryDescription" class="field" maxlength="240"></label></p><p><label>Transaction source reference (required) <input id="entryReference" class="field" maxlength="100" required placeholder="Bank transaction reference, receipt number or supporting document reference"></label></p><p class="muted">Use a traceable reference to the original transaction evidence. Journals cannot be submitted without it.</p><div id="entryLines"></div><div class="toolbar"><button id="addLine" type="button" class="secondary">Add line</button><strong id="entryTotals">Debits ₦0.00 · Credits ₦0.00</strong></div><p><button id="submitJournal" type="button">Save and Submit for Review</button></p><p id="formMessage" class="message">At least two lines are required; total debits must equal total credits.</p></div></section>
+<section class="card" id="accountingAdjustmentsSection">
+<h2>Accounting Adjustments</h2>
+<p class="muted">Prepare documented accrual, prepayment, depreciation, inventory, tax, correction and year-end adjustments. Every adjustment must link to a journal in the same open accounting period and supporting evidence before submission. Adjustment approval is reserved for the Super Administrator.</p>
+<div id="adjustmentAccess" class="message">Checking accounting adjustment permissions…</div>
+<div id="adjustmentPreparationForm" class="record hidden">
+<h3>Prepare an adjustment</h3>
+<div class="grid">
+<label>Accounting period<select id="adjustmentPeriod" class="field"></select></label>
+<label>Linked journal entry<select id="adjustmentJournal" class="field"></select></label>
+<label>Adjustment type<select id="adjustmentType" class="field"><option value="accrual">Accrual</option><option value="prepayment">Prepayment</option><option value="depreciation">Depreciation</option><option value="inventory">Inventory</option><option value="tax">Tax</option><option value="correction">Correction</option><option value="year_end">Year-end</option><option value="other">Other</option></select></label>
+<label>Supporting document<select id="adjustmentDocument" class="field"></select></label>
+</div>
+<label>Description / accounting rationale<textarea id="adjustmentDescription" class="field" rows="3" maxlength="1000" placeholder="Explain the accounting basis, period allocation and reason for the adjustment."></textarea></label>
+<p class="muted">First prepare and submit the linked journal through the normal journal workflow. The adjustment cannot be submitted until the journal is submitted, balanced and supported by a document.</p>
+<p><button type="button" id="saveAdjustmentDraft">Save Adjustment Draft</button></p>
+<div id="adjustmentFormMessage" class="message">Drafts do not affect the ledger or financial statements.</div>
+</div>
+<h3>Adjustment Register &amp; Review Queue</h3>
+<div id="adjustmentRegisterStatus" class="message">Loading adjustment register…</div>
+<div id="adjustmentRegister"></div>
+<div id="adjustmentRejectModal" class="card hidden">
+<h3>Reject Accounting Adjustment</h3>
+<p class="muted">A documented reason of at least 20 characters is required. Reject the linked journal separately through the normal journal review workflow.</p>
+<label>Rejection reason<textarea id="adjustmentRejectReason" class="field" rows="3" maxlength="1000" placeholder="Explain why this adjustment is being rejected."></textarea></label>
+<p><button type="button" id="confirmAdjustmentReject">Confirm Rejection</button> <button type="button" class="secondary" id="cancelAdjustmentReject">Cancel</button></p>
+<div id="adjustmentRejectMessage" class="message"></div>
+</div>
+</section>
 <section class="card" id="journalApprovalSection"><h2>Super Administrator Review &amp; Posting</h2><p class="muted">Approval and posting are separate actions. Only posted journals enter official ledger reports.</p><div id="approvalAccess" class="message">Checking access…</div><div id="approvalQueue"></div><div id="confirmPanel" class="card hidden"><strong id="confirmText">Confirm action</strong><label id="journalRejectionBox" class="hidden">Reason for rejection<textarea id="journalRejectionReason" class="field" rows="3" maxlength="1000" placeholder="Explain why this journal is being rejected"></textarea></label><p class="toolbar"><button id="confirmYes" type="button">Confirm</button><button id="confirmNo" type="button" class="secondary">Cancel</button></p></div></section><section class="card" id="financialReports"><h2>Financial Statements and Management Reporting</h2><p class="muted">Official reports are calculated by the secured production reporting function from posted journal entries only. Draft, submitted, approved-but-unposted and rejected entries are excluded.</p><p class="muted">Trial Balance and Balance Sheet are cumulative as at the selected period end. Profit and Loss and cash movements use the selected period.</p><p><button id="runReports" type="button">Refresh Reports</button></p><div id="reportNotice" class="message">Reports have not yet been calculated.</div><h3>Management Summary</h3><div id="managementSummary" class="grid"></div><h3>Trial Balance — Cumulative as at period end</h3><div id="trialBalance"></div><h3>Profit and Loss — Selected period</h3><div id="profitLoss"></div><h3>Balance Sheet — As at period end</h3><div id="balanceSheet"></div><h3>Cash Movement Analysis — Account-based classification</h3><div id="cashFlow"></div><p class="muted">Cash movements are classified using mapped chart-of-account codes. Unmapped counterpart movements are shown separately. This is a ledger-based direct cash movement analysis, not a complete indirect-method IAS 7 statement.</p></section><section class="card" id="chartOfAccountsSection"><h2>Chart of Accounts</h2><div id="accounts"></div></section>
 <section class="card" id="journalRegisterSection"><h2>Journal Register</h2><p class="muted">Search journal numbers, descriptions and references. Filter by workflow status and entry date. The register also shows who prepared, submitted, approved and posted each journal.</p><div class="grid"><label>Search<input id="journalSearch" class="field" type="search" placeholder="Entry number, description or reference"></label><label>Status<select id="journalStatusFilter" class="field"><option value="">All statuses</option><option value="draft">Draft</option><option value="submitted">Submitted</option><option value="approved">Approved</option><option value="posted">Posted</option><option value="rejected">Rejected</option></select></label><label>From date<input id="journalFromDate" class="field" type="date"></label><label>To date<input id="journalToDate" class="field" type="date"></label></div><p class="toolbar"><button id="clearJournalFilters" type="button" class="secondary">Clear Filters</button><span id="journalFilterCount" class="muted"></span></p><div id="journals"></div></section>
 <section class="card" id="generalLedgerSection"><h2>General Ledger</h2><p class="muted">Account-by-account posted transactions with opening balance, debit and credit movements, and closing balance. Unposted journals are excluded at database level.</p><div class="grid"><label>Account<select id="ledgerAccount" class="field"></select></label><label>From date<input id="ledgerFrom" class="field" type="date"></label><label>To date<input id="ledgerTo" class="field" type="date"></label></div><p><button id="runGeneralLedger" type="button">Refresh General Ledger</button></p><div id="ledgerSummary" class="message">Select an account to view its ledger.</div><div id="generalLedgerRows"></div></section>
@@ -157,6 +185,94 @@ function el(tag,cls,text){const n=document.createElement(tag);if(cls)n.className
 function showMessage(message,kind){$("accessStatus").textContent=message;$("accessStatus").className="message "+(kind||"");}
 function renderTable(root,heads,rows,empty){root.replaceChildren();if(!rows.length){root.append(el("p","muted",empty));return;}const wrap=el("div","tablewrap"),t=el("table"),thead=el("thead"),hr=el("tr");heads.forEach(h=>hr.append(el("th","",h)));thead.append(hr);t.append(thead);const body=el("tbody");rows.forEach(row=>{const tr=el("tr");row.forEach(value=>{const td=el("td","");if(value instanceof Node)td.append(value);else td.textContent=value??"—";tr.append(td);});body.append(tr);});t.append(body);wrap.append(t);root.append(wrap);}
 let activeUser=null,activeRole=null,canPrepare=false,canReadReports=false,canManageDocuments=false,selectedAccountingPeriodId=null,reviewPeriodInitialized=false,accountsCache=[],periodsCache=[],journalsCache=[],linesCache=[],expensesCache=[],incomesCache=[],receivablesCache=[],receivableReceiptsCache=[],supplierInvoicesCache=[],payablesCache=[],payablePaymentsCache=[],loansCache=[],loanAgreementsCache=[],loanRepaymentsCache=[],loanEvidenceDocsCache=[],capitalCache=[],shareholdingsCache=[],generalLedgerCache=[],bankAccountsCache=[],bankTransactionsCache=[],bankStatementDocsCache=[],reconciliationsCache=[],supplierSettlementsCache=[],supplierSettlementPaymentsCache=[],sourceSupplierSettlementsCache=[],sourceSupplierDisbursementsCache=[],pendingAction=null;
+
+let adjustmentRowsCache=[],adjustmentDocumentsCache=[],pendingAdjustmentRejectId=null;
+function populateAdjustmentOptions(){
+ const period=$("adjustmentPeriod"),journal=$("adjustmentJournal"),doc=$("adjustmentDocument");
+ if(!period||!journal||!doc)return;
+ const oldPeriod=period.value,oldJournal=journal.value,oldDoc=doc.value;
+ period.replaceChildren();const p0=el("option","","Select open period…");p0.value="";period.append(p0);
+ periodsCache.filter(p=>p.status==="open").forEach(p=>{const o=el("option","",p.period_name+" · "+p.start_date+" to "+p.end_date);o.value=p.id;period.append(o);});
+ if(periodsCache.some(p=>p.id===oldPeriod&&p.status==="open"))period.value=oldPeriod;
+ journal.replaceChildren();const j0=el("option","","Select journal entry…");j0.value="";journal.append(j0);
+ journalsCache.filter(j=>["draft","submitted","approved","posted"].includes(j.status)).forEach(j=>{const p=periodsCache.find(x=>x.id===j.period_id);const o=el("option","#"+j.entry_number+" · "+j.entry_date+" · "+j.status.toUpperCase()+" · "+j.description);o.value=j.id;o.disabled=!p||p.status!=="open";journal.append(o);});
+ if(journalsCache.some(j=>j.id===oldJournal&&["draft","submitted","approved","posted"].includes(j.status)))journal.value=oldJournal;
+ doc.replaceChildren();const d0=el("option","","Select supporting document…");d0.value="";doc.append(d0);
+ adjustmentDocumentsCache.forEach(d=>{const o=el("option","",d.document_name+" · "+d.document_type+" · "+(d.document_date||"Undated"));o.value=d.id;doc.append(o);});
+ if(adjustmentDocumentsCache.some(d=>d.id===oldDoc))doc.value=oldDoc;
+}
+function renderAdjustmentRegister(){
+ const root=$("adjustmentRegister");if(!root)return;
+ const rows=adjustmentRowsCache.map(a=>{
+  const period=periodsCache.find(p=>p.id===a.period_id),journal=journalsCache.find(j=>j.id===a.journal_id),doc=adjustmentDocumentsCache.find(d=>d.id===a.supporting_document_id);
+  const status=el("span","pill",a.status.toUpperCase());
+  const details=el("div");details.append(el("strong","",a.adjustment_type.replaceAll("_"," ")+" · "+(period?.period_name||"Period unavailable")),el("p","",a.description),el("p","muted","Journal #"+(journal?.entry_number??"?")+" · "+(journal?.status||"unknown")+" · Evidence: "+(doc?.document_name||"Not linked")));
+  if(a.rejection_reason)details.append(el("p","message error","Rejection: "+a.rejection_reason));
+  const actions=el("div","toolbar");
+  const addAction=(label,handler,cls="secondary")=>{const b=el("button",cls,label);b.type="button";b.addEventListener("click",handler);actions.append(b);};
+  if(canPrepare&&["draft","rejected"].includes(a.status))addAction(a.status==="rejected"?"Resubmit for Review":"Submit for Review",()=>submitAccountingAdjustment(a.id),"");
+  if(activeRole==="super_admin"&&a.status==="submitted"){
+   addAction("Approve",()=>approveAccountingAdjustment(a.id),"");
+   addAction("Reject",()=>openAdjustmentReject(a.id));
+  }
+  if(a.status==="approved"&&journal?.status!=="posted")actions.append(el("span","muted","Awaiting linked journal posting"));
+  if(a.status==="approved"&&journal?.status==="posted")actions.append(el("span","success","Journal posted; adjustment status synchronising"));
+  return [details,status,actions];
+ });
+ renderTable(root,["Adjustment details","Status","Available action"],rows,"No accounting adjustments have been registered.");
+}
+async function loadAdjustmentRegister(){
+ const status=$("adjustmentRegisterStatus");if(!status)return;
+ status.textContent="Loading adjustment records and supporting documents…";status.className="message";
+ try{
+  const [a,d]=await Promise.all([
+   db.from("ft_bookkeeping_period_adjustments").select("id,period_id,journal_id,adjustment_type,description,supporting_document_id,status,prepared_by,submitted_at,approved_by,approved_at,rejected_by,rejected_at,rejection_reason,posted_at,created_at,updated_at").order("created_at",{ascending:false}),
+   db.from("ft_bookkeeping_documents").select("id,document_type,document_name,document_date,related_table,related_record_id").order("created_at",{ascending:false}).limit(500)
+  ]);
+  if(a.error)throw a.error;if(d.error)throw d.error;
+  adjustmentRowsCache=a.data||[];adjustmentDocumentsCache=d.data||[];
+  populateAdjustmentOptions();renderAdjustmentRegister();
+  status.textContent="Loaded "+adjustmentRowsCache.length+" accounting adjustment record(s). Draft and submitted adjustments do not affect posted financial statements.";
+  status.className="message success";
+ }catch(e){status.textContent="Adjustment register could not be loaded: "+(e.message||"Unknown error");status.className="message error";}
+}
+async function saveAccountingAdjustmentDraft(){
+ const message=$("adjustmentFormMessage"),button=$("saveAdjustmentDraft");
+ if(!canPrepare){message.textContent="Adjustment preparation access is not assigned.";message.className="message error";return;}
+ const periodId=$("adjustmentPeriod").value,journalId=$("adjustmentJournal").value,type=$("adjustmentType").value,description=$("adjustmentDescription").value.trim(),docId=$("adjustmentDocument").value;
+ const journal=journalsCache.find(j=>j.id===journalId),period=periodsCache.find(p=>p.id===periodId);
+ if(!period||period.status!=="open"||!journal||!description){message.textContent="Select an open period, linked journal and enter an accounting rationale.";message.className="message error";return;}
+ if(journal.period_id!==periodId){message.textContent="The selected journal belongs to a different accounting period.";message.className="message error";return;}
+ button.disabled=true;message.textContent="Saving adjustment draft…";message.className="message";
+ try{
+  const {data,error}=await db.from("ft_bookkeeping_period_adjustments").insert({period_id:periodId,journal_id:journalId,adjustment_type:type,description,supporting_document_id:docId||null,status:"draft",prepared_by:activeUser.id}).select("id").single();
+  if(error)throw error;
+  $("adjustmentDescription").value="";$("adjustmentDocument").value="";
+  message.textContent="Adjustment draft saved. Reference: "+data.id+". It has not been submitted, approved or posted.";message.className="message success";
+  await loadAdjustmentRegister();
+ }catch(e){message.textContent="Adjustment draft was not saved: "+(e.message||"Unknown error");message.className="message error";}
+ finally{button.disabled=false;}
+}
+async function submitAccountingAdjustment(id){
+ if(!canPrepare)return;
+ try{const {data,error}=await db.rpc("ft_submit_bookkeeping_period_adjustment",{p_adjustment_id:id});if(error)throw error;if(!data?.success)throw new Error("Submission was not confirmed.");await loadAdjustmentRegister();}
+ catch(e){$("adjustmentRegisterStatus").textContent="Adjustment was not submitted: "+(e.message||"Unknown error");$("adjustmentRegisterStatus").className="message error";}
+}
+async function approveAccountingAdjustment(id){
+ if(activeRole!=="super_admin")return;
+ try{const {data,error}=await db.rpc("ft_approve_bookkeeping_period_adjustment",{p_adjustment_id:id});if(error)throw error;if(!data?.success)throw new Error("Approval was not confirmed.");$("adjustmentRegisterStatus").textContent="Adjustment approval recorded. Current status: "+data.status+".";await loadAdjustmentRegister();}
+ catch(e){$("adjustmentRegisterStatus").textContent="Adjustment was not approved: "+(e.message||"Unknown error");$("adjustmentRegisterStatus").className="message error";}
+}
+function openAdjustmentReject(id){pendingAdjustmentRejectId=id;$("adjustmentRejectReason").value="";$("adjustmentRejectMessage").textContent="";$("adjustmentRejectModal").classList.remove("hidden");}
+async function confirmAdjustmentRejection(){
+ if(activeRole!=="super_admin"||!pendingAdjustmentRejectId)return;
+ const reason=$("adjustmentRejectReason").value.trim(),message=$("adjustmentRejectMessage"),button=$("confirmAdjustmentReject");
+ if(reason.length<20){message.textContent="Enter a documented reason of at least 20 characters.";message.className="message error";return;}
+ button.disabled=true;
+ try{const {data,error}=await db.rpc("ft_reject_bookkeeping_period_adjustment",{p_adjustment_id:pendingAdjustmentRejectId,p_rejection_reason:reason});if(error)throw error;if(!data?.success)throw new Error("Rejection was not confirmed.");$("adjustmentRejectModal").classList.add("hidden");pendingAdjustmentRejectId=null;await loadAdjustmentRegister();}
+ catch(e){message.textContent="Adjustment was not rejected: "+(e.message||"Unknown error");message.className="message error";}
+ finally{button.disabled=false;}
+}
 async function load(){
  $("refresh").disabled=true;showMessage("Loading company bookkeeping records…");
  try{
@@ -202,6 +318,7 @@ async function load(){
   [["Active accounts",active.length],["Open accounting periods",periods.filter(p=>p.status==="open").length],["Draft journal entries",draft.length],["Posted journal entries",posted.length],["Rejected duplicate drafts",rejected.length],["Expense records",expenses.length],["Income records",incomes.length],["Receivable records",receivables.length],["Payable records",payables.length],["Shareholder loan records",loans.length]].forEach(([label,value])=>{const m=el("div","metric");m.append(el("span","muted",label),el("strong","",String(value)));metrics.append(m);});
   const accountNames=new Map(accounts.map(a=>[a.id,a.code+" · "+a.name]));
   renderJournalRegister();
+  await loadAdjustmentRegister();
   const bankSelect=$("bankAccountFilter");bankSelect.replaceChildren();const allOption=el("option","","All bank accounts");allOption.value="";bankSelect.append(allOption);bankAccountsCache.forEach(a=>{const op=el("option","",a.bank_name+" · "+a.account_name+" (••"+(a.account_number_last4||"----")+")");op.value=a.id;bankSelect.append(op);});if(bankAccountsCache.length)bankSelect.value=bankAccountsCache[0].id;renderBankRegister();renderCashBankPosition();const disbBankSelect=$("disbBankAccountFilter");disbBankSelect.replaceChildren();const disbAll=el("option","","All bank accounts");disbAll.value="";disbBankSelect.append(disbAll);bankAccountsCache.forEach(a=>{const op=el("option","",a.bank_name+" · "+a.account_name+" (••"+(a.account_number_last4||"----")+")");op.value=a.id;disbBankSelect.append(op);});renderDisbursementRegister();
   populateReconciliationOptions();renderFinancialReconciliations();
   renderExpenseRegister();
@@ -1263,13 +1380,13 @@ async function init(){
   canManageDocuments=role==="super_admin";if(!canManageDocuments){const p=await db.rpc("admin_has_permission",{required_permission:"bookkeeping.documents.manage"});if(p.error)throw p.error;canManageDocuments=p.data===true;}
   $("reconciliationAccess").textContent=canPrepare?"Financial reconciliation preparation and submission are enabled. Approval remains restricted to the Super Administrator.":"Financial reconciliation is read-only for this account.";$("reconciliationForm").classList.toggle("hidden",!canPrepare);
   $("expenseRegisterAccess").textContent=role==="super_admin"?"Super Administrator: prepare and submit expenses when the Finance Administrator is unavailable, and approve submitted expense records, including your own fallback-prepared records.":role==="finance_admin"&&canPrepare?"Finance Administrator: prepare and submit expense records for Super Administrator approval. You cannot approve your own submissions.":"Expense preparation is reserved for the Super Administrator or an appointed Finance Administrator; approval is reserved for the Super Administrator."; $("expenseRegisterForm").classList.toggle("hidden",!(role==="super_admin"||(role==="finance_admin"&&canPrepare))); $("incomeRegisterAccess").textContent=role==="super_admin"?"Income register entry is enabled for the Super Administrator.":"Income register is read-only for this account; entry is restricted to the Super Administrator."; $("incomeRegisterForm").classList.toggle("hidden",role!=="super_admin"); $("receivablesAccess").textContent=role==="super_admin"?"Receivables register entry and receipt allocation are enabled for the Super Administrator.":"Receivables register is read-only for this account; entry and allocations are restricted to the Super Administrator."; $("receivablesInvoiceForm").classList.toggle("hidden",role!=="super_admin"); $("receivablesReceiptForm").classList.toggle("hidden",role!=="super_admin"); $("payablesAccess").textContent=role==="super_admin"?"Accounts payable entry and payment allocation are enabled for the Super Administrator.":"Accounts payable register is read-only for this account; entry and allocations are restricted to the Super Administrator.";$("payablesInvoiceForm").classList.toggle("hidden",role!=="super_admin");$("payablesPaymentForm").classList.toggle("hidden",role!=="super_admin");$("supplierSettlementAccess").textContent=role==="super_admin"?"Supplier settlement registration and payment allocations are enabled.":"Supplier settlement register is read-only for this account; registration and payment allocations are restricted to the Super Administrator.";$("supplierSettlementForm").classList.toggle("hidden",role!=="super_admin");$("loanRegisterAccess").textContent=role==="super_admin"?"Shareholder loan register entry is enabled.":"Only the Super Administrator can register shareholder loans.";$("loanRegisterForm").classList.toggle("hidden",role!=="super_admin");
-  const requiredTables=["ft_bookkeeping_accounts","ft_bookkeeping_audit_log","ft_bookkeeping_periods","ft_bookkeeping_journals","ft_bookkeeping_bank_accounts","ft_bookkeeping_journal_lines","ft_bookkeeping_bank_transactions","ft_bookkeeping_documents","ft_bookkeeping_expenses","ft_bookkeeping_fixed_assets","ft_bookkeeping_reconciliations","ft_bookkeeping_shareholder_loans","ft_bookkeeping_income","ft_bookkeeping_receivables","ft_bookkeeping_receivable_receipts","ft_bookkeeping_payables","ft_bookkeeping_payable_payments","ft_bookkeeping_supplier_settlements","ft_bookkeeping_supplier_settlement_payments","ft_supplier_invoices"];
+  const requiredTables=["ft_bookkeeping_period_adjustments","ft_bookkeeping_accounts","ft_bookkeeping_audit_log","ft_bookkeeping_periods","ft_bookkeeping_journals","ft_bookkeeping_bank_accounts","ft_bookkeeping_journal_lines","ft_bookkeeping_bank_transactions","ft_bookkeeping_documents","ft_bookkeeping_expenses","ft_bookkeeping_fixed_assets","ft_bookkeeping_reconciliations","ft_bookkeeping_shareholder_loans","ft_bookkeeping_income","ft_bookkeeping_receivables","ft_bookkeeping_receivable_receipts","ft_bookkeeping_payables","ft_bookkeeping_payable_payments","ft_bookkeeping_supplier_settlements","ft_bookkeeping_supplier_settlement_payments","ft_supplier_invoices"];
   const probes=await Promise.all(requiredTables.map(name=>db.from(name).select("*",{head:true,count:"exact"}).limit(0)));
   const unavailable=probes.map((result,index)=>result.error?requiredTables[index]:null).filter(Boolean);
   if(unavailable.length){$("workspace").classList.add("hidden");showMessage("Production sign-in and role checks passed, but the bookkeeping database is not yet ready. Required tables are missing or not accessible: "+unavailable.join(", ")+". No bookkeeping records have been changed. The database release must be completed and verified before this workspace can be used.","error");return;}
   $("financialReports").classList.toggle("hidden",!canReadReports);$("generalLedgerSection").classList.toggle("hidden",!canReadReports);
   $("documentPermission").textContent=canManageDocuments?"Document management permission: enabled. Document upload controls are not exposed on this bookkeeping page yet.":"Document management permission: not assigned to this account.";
-  $("periodManagement").classList.toggle("hidden",role!=="super_admin");
+  $("adjustmentAccess").textContent=canPrepare?"Adjustment preparation is enabled. Approval and rejection remain Super Administrator-only.":(role==="super_admin"?"Super Administrator adjustment oversight is enabled.":"Adjustment preparation is not assigned to this account.");$("adjustmentPreparationForm").classList.toggle("hidden",!canPrepare);$("periodManagement").classList.toggle("hidden",role!=="super_admin");
    $("periodManagementMessage").textContent=role==="super_admin"?"Super Administrator access granted. New periods must not overlap existing periods.":"Period creation is restricted to the Super Administrator.";
    $("prepareAccess").textContent=canPrepare?"Journal preparation is available.":"This account has read-only bookkeeping access.";
   $("journalForm").classList.toggle("hidden",!canPrepare);
@@ -1290,7 +1407,7 @@ $("printDashboard").addEventListener("click",()=>printBookkeeping("dashboard"));
 $("printCurrent").addEventListener("click",()=>printBookkeeping("current"));
 $("printAll").addEventListener("click",()=>printBookkeeping("all"));
 $("refresh").addEventListener("click",load);
- $("createAccountingPeriod").addEventListener("click",createAccountingPeriod);$("reopenAccountingPeriod").addEventListener("click",reopenSelectedAccountingPeriod);$("closeAccountingPeriod").addEventListener("click",authorizeSelectedPeriodClosure);$("periodCloseConfirmation").addEventListener("input",renderPeriodCloseReadiness);
+ $("createAccountingPeriod").addEventListener("click",createAccountingPeriod);$("reopenAccountingPeriod").addEventListener("click",reopenSelectedAccountingPeriod);$("saveAdjustmentDraft").addEventListener("click",saveAccountingAdjustmentDraft);$("adjustmentPeriod").addEventListener("change",populateAdjustmentOptions);$("confirmAdjustmentReject").addEventListener("click",confirmAdjustmentRejection);$("cancelAdjustmentReject").addEventListener("click",()=>{$("adjustmentRejectModal").classList.add("hidden");pendingAdjustmentRejectId=null;});$("closeAccountingPeriod").addEventListener("click",authorizeSelectedPeriodClosure);$("periodCloseConfirmation").addEventListener("input",renderPeriodCloseReadiness);
 $("printCashBankPosition").addEventListener("click",()=>{document.body.classList.add("print-cash-bank");window.print();});
 ["journalSearch","journalStatusFilter","journalFromDate","journalToDate"].forEach(id=>$(id).addEventListener(id==="journalSearch"?"input":"change",renderJournalRegister));
 $("clearJournalFilters").addEventListener("click",()=>{$("journalSearch").value="";$("journalStatusFilter").value="";$("journalFromDate").value="";$("journalToDate").value="";renderJournalRegister();});
