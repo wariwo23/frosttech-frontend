@@ -845,7 +845,7 @@ function renderPeriodCloseReadiness(){
  const metrics=el("div","grid");
  [["Period",item.period_name],["Status",String(item.period_status||"").toUpperCase()],["Outstanding blocker categories",String(blockers.length)],["Close gate",item.close_gate_passed?"PASSED":"BLOCKED"]].forEach(([label,value])=>{const m=el("div","metric");m.append(el("span","muted",label),el("strong","",value));metrics.append(m);});
  root.append(metrics);
- if(blockers.length)renderTable(root,["Outstanding requirement","Count"],blockers,"No outstanding requirements.");
+ if(blockers.length){const blockerTable=el("div");renderTable(blockerTable,["Outstanding requirement","Count"],blockers,"No outstanding requirements.");root.append(blockerTable);}
  else root.append(el("p","success","No outstanding close requirements were returned."));
  if(button)button.disabled=period.status!=="open"||!item.close_gate_passed;
 }
