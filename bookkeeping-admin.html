@@ -813,8 +813,8 @@ async function calculateReports(){
    ["Balance Difference",money(bs.balance_check)]
   ],"No balance sheet data available.");
   renderTable($("cashFlow"),["Description","Amount"],[
-   ["Opening cash and bank",money(cf.opening_cash)],["Net operating cash movement (estimated)",money(cf.operating)],
-   ["Net investing cash movement (estimated)",money(cf.investing)],["Net financing cash movement",money(cf.financing)],
+   ["Opening cash and bank",money(cf.opening_cash)],["Net operating cash movement",money(cf.operating)],
+   ["Net investing cash movement",money(cf.investing)],["Net financing cash movement",money(cf.financing)],
    ["Unclassified cash movement",money(cf.unclassified)],
    ["Net cash movement",money(cf.net_change)],["Closing cash and bank",money(cf.closing_cash)]
   ],"No posted cash or bank movement for this period.");
