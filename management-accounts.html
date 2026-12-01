@@ -56,14 +56,45 @@ async function loadApprovalHistory(){
  for(const row of data){const tr=document.createElement("tr");[row.reporting_period_name+" ("+row.period_start+" to "+row.period_end+")","v"+row.approval_version,new Date(row.approved_at).toLocaleString("en-NG"),row.approval_note].forEach(x=>{const td=document.createElement("td");td.textContent=x;tr.append(td)});const td=document.createElement("td"),b=document.createElement("button");b.textContent="View archived report";b.addEventListener("click",()=>viewArchive(row.id));td.append(b);tr.append(td);t.append(tr)}
  root.append(t);
 }
+function archiveHeading(root,text){const h=document.createElement("h3");h.textContent=text;root.append(h)}
+function archiveMetrics(root,items){const grid=document.createElement("div");grid.className="grid";items.forEach(([label,value])=>grid.append(metric(label,value)));root.append(grid)}
+function archiveTable(root,rows){if(!Array.isArray(rows)||!rows.length)return;const wrap=document.createElement("div");wrap.className="tablewrap";const t=document.createElement("table"),head=document.createElement("tr");["Code","Account","Type","Debit (NGN)","Credit (NGN)","Net balance (NGN)"].forEach(v=>{const th=document.createElement("th");th.textContent=v;head.append(th)});t.append(head);rows.forEach(r=>{const tr=document.createElement("tr");[r.account_code,r.account_name,r.account_type,money(r.debit),money(r.credit),money(r.balance)].forEach(v=>{const td=document.createElement("td");td.textContent=v??"—";tr.append(td)});t.append(tr)});wrap.append(t);root.append(wrap)}
+function archiveParagraph(root,label,value){if(!value)return;const p=document.createElement("p");const b=document.createElement("strong");b.textContent=label+": ";p.append(b,document.createTextNode(String(value)));root.append(p)}
 async function viewArchive(approvalId){
  const root=$("archiveView");root.replaceChildren();
  const {data,error}=await db.from("ft_financial_management_accounts_archive").select("archive_reference,archived_at,archive_snapshot").eq("approval_id",approvalId).maybeSingle();
  if(error){root.textContent="Unable to retrieve archive: "+error.message;return}
  if(!data){root.textContent="No archive record exists for this approval.";return}
- const h=document.createElement("h3");h.textContent="Permanent archive · "+data.archive_reference;root.append(h);
- const p=document.createElement("p");p.textContent="Archived "+new Date(data.archived_at).toLocaleString("en-NG");root.append(p);
- const pre=document.createElement("pre");pre.style.whiteSpace="pre-wrap";pre.style.overflowWrap="anywhere";pre.textContent=JSON.stringify(data.archive_snapshot,null,2);root.append(pre);
+ const snap=data.archive_snapshot||{},s=snap.report_snapshot||{},r=s.report||{},pl=r.profit_and_loss||{},bs=r.balance_sheet||{},cf=r.cash_flow||{},tb=r.trial_balance||[],lo=r.shareholder_loans||{},ar=r.receivables_position||{},ap=r.payables_position||{},ss=r.supplier_settlements||{},ta=r.tax_assessments||{},tr=r.tax_remittances||{},ex=r.expenses||{},tt=r.trial_balance_totals||{};
+ archiveHeading(root,"Permanent archived Management Accounts · "+data.archive_reference);
+ archiveParagraph(root,"Reporting period",snap.reporting_period_name||s.period?.name||"");
+ archiveParagraph(root,"Period covered",(snap.period_start||s.period?.start_date||"")+" to "+(snap.period_end||s.period?.end_date||""));
+ archiveParagraph(root,"Comparison period",s.comparison_period?.name||"None");
+ archiveParagraph(root,"Approved by","Super Administrator");
+ archiveParagraph(root,"Approved at",snap.approved_at?new Date(snap.approved_at).toLocaleString("en-NG"):"Not recorded");
+ archiveParagraph(root,"Archived at",data.archived_at?new Date(data.archived_at).toLocaleString("en-NG"):"Not recorded");
+ archiveParagraph(root,"Approval version","v"+(snap.approval_version||"1"));
+ archiveParagraph(root,"Approval note",snap.approval_note||"");
+ const section=(title)=>archiveHeading(root,title);
+ section("Operating performance — Profit & Loss");
+ archiveMetrics(root,[["Revenue",money(pl.revenue)],["Cost of sales",money(pl.cost_of_sales)],["Gross profit",money(pl.gross_profit)],["Operating expenses",money(pl.operating_expenses)],["Total expenses",money(pl.total_expenses)],["Net profit / (loss)",money(pl.net_profit)]]);
+ section("Financial position — Balance Sheet");
+ archiveMetrics(root,[["Total assets",money(bs.assets)],["Total liabilities",money(bs.liabilities)],["Equity before current result",money(bs.equity_before_current_profit)],["Current period result",money(bs.current_period_profit)],["Total equity",money(bs.total_equity)],["Balance check",money(bs.balance_check)]]);
+ section("Cash and bank position");
+ archiveMetrics(root,[["Opening cash",money(cf.opening_cash)],["Operating movement",money(cf.operating)],["Investing movement",money(cf.investing)],["Financing movement",money(cf.financing)],["Unclassified movement",money(cf.unclassified)],["Net cash movement",money(cf.net_change)],["Closing cash",money(cf.closing_cash)]]);
+ section("Expenses and shareholder financing");
+ archiveMetrics(root,[["Expense records",count(ex.count)],["Recorded expense amount",money(ex.total)],["Posted expense amount",money(ex.posted_total)],["Loan principal",money(lo.principal)],["Loan repaid",money(lo.repaid)],["Loan outstanding",money(lo.outstanding)]]);
+ section("Receivables and payables");
+ archiveMetrics(root,[["Receivables outstanding",money(ar.outstanding)],["Overdue receivables",money(ar.overdue_outstanding)],["Payables outstanding",money(ap.outstanding)],["Overdue payables",money(ap.overdue_outstanding)]]);
+ section("Supplier settlements and tax");
+ archiveMetrics(root,[["Supplier gross settlements",money(ss.gross)],["Supplier WHT",money(ss.wht)],["Supplier net payable",money(ss.net_payable)],["Tax assessed",money(ta.tax_amount)],["Confirmed tax remittances",money(tr.confirmed_amount)]]);
+ section("Trial balance and control checks");
+ archiveMetrics(root,[["Cumulative debits",money(tt.debits)],["Cumulative credits",money(tt.credits)],["Debit / credit difference",money(tt.difference)],["Balance sheet check",money(bs.balance_check)]]);
+ archiveTable(root,tb);
+ if(s.comparison_report){const cp=s.comparison_report.profit_and_loss||{};section("Comparison period — Profit & Loss");archiveMetrics(root,[["Revenue",money(cp.revenue)],["Gross profit",money(cp.gross_profit)],["Operating expenses",money(cp.operating_expenses)],["Net profit / (loss)",money(cp.net_profit)]]);}
+ section("Management commentary");archiveParagraph(root,"",s.management_commentary||"No commentary was recorded.");
+ section("Recommended actions");archiveParagraph(root,"",s.recommended_actions||"No recommended actions were recorded.");
+ const note=document.createElement("p");note.className="muted";note.textContent="This is the preserved, read-only report approved by the Super Administrator. The original structured snapshot remains stored unchanged in the permanent archive.";root.append(note);
 }
 $("approveReport").addEventListener("click",async()=>{
  const p=periods.find(x=>x.id===$("period").value),q=periods.find(x=>x.id===$("comparison").value);
