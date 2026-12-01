@@ -97,7 +97,7 @@
 <section class="card" id="accountingPeriodSection"><h2>Accounting period</h2><label>Review accounting period<select id="reviewPeriod" class="field"></select></label><div id="periodInfo" class="message">Loading accounting period…</div><p class="muted">The selected period sets the default date range for period-based registers and reports. Individual date filters can still be changed or cleared.</p></section>
 <section class="card" id="bookkeepingSummarySection"><h2>Bookkeeping control summary</h2><p class="muted">Only posted journal entries form the official ledger balances. Draft entries remain pending and are displayed separately below.</p><div id="metrics" class="grid"></div></section>
 <section class="card" id="journalPreparation"><h2>Prepare Journal Entry</h2><p class="muted">Finance Admin prepares and submits journals. Submission does not post to the ledger.</p><div id="prepareAccess" class="message">Checking access…</div><div id="journalForm" class="hidden"><p><label>Entry date <input id="entryDate" class="field" type="date"></label></p><p><label>Accounting period <select id="entryPeriod" class="field"></select></label></p><p><label>Description <input id="entryDescription" class="field" maxlength="240"></label></p><p><label>Transaction source reference (required) <input id="entryReference" class="field" maxlength="100" required placeholder="Bank transaction reference, receipt number or supporting document reference"></label></p><p class="muted">Use a traceable reference to the original transaction evidence. Journals cannot be submitted without it.</p><div id="entryLines"></div><div class="toolbar"><button id="addLine" type="button" class="secondary">Add line</button><strong id="entryTotals">Debits ₦0.00 · Credits ₦0.00</strong></div><p><button id="submitJournal" type="button">Save and Submit for Review</button></p><p id="formMessage" class="message">At least two lines are required; total debits must equal total credits.</p></div></section>
-<section class="card" id="journalApprovalSection"><h2>Super Administrator Review &amp; Posting</h2><p class="muted">Approval and posting are separate actions. Only posted journals enter official ledger reports.</p><div id="approvalAccess" class="message">Checking access…</div><div id="approvalQueue"></div><div id="confirmPanel" class="card hidden"><strong id="confirmText">Confirm action</strong><label id="journalRejectionBox" class="hidden">Reason for rejection<textarea id="journalRejectionReason" class="field" rows="3" maxlength="1000" placeholder="Explain why this journal is being rejected"></textarea></label><p class="toolbar"><button id="confirmYes" type="button">Confirm</button><button id="confirmNo" type="button" class="secondary">Cancel</button></p></div></section><section class="card" id="financialReports"><h2>Financial Reports</h2><p class="muted">Reports are calculated exclusively from posted journal entries. Draft, submitted, approved-but-unposted and rejected entries are excluded.</p><p class="muted">Reports use the accounting period selected in Overview &amp; Period.</p><p><button id="runReports" type="button">Refresh Reports</button></p><div id="reportNotice" class="message">Reports have not yet been calculated.</div><h3>Trial Balance</h3><div id="trialBalance"></div><h3>Profit &amp; Loss</h3><div id="profitLoss"></div><h3>Balance Sheet</h3><div id="balanceSheet"></div><h3>Bank Cash Movement</h3><div id="cashFlow"></div></section><section class="card" id="chartOfAccountsSection"><h2>Chart of Accounts</h2><div id="accounts"></div></section>
+<section class="card" id="journalApprovalSection"><h2>Super Administrator Review &amp; Posting</h2><p class="muted">Approval and posting are separate actions. Only posted journals enter official ledger reports.</p><div id="approvalAccess" class="message">Checking access…</div><div id="approvalQueue"></div><div id="confirmPanel" class="card hidden"><strong id="confirmText">Confirm action</strong><label id="journalRejectionBox" class="hidden">Reason for rejection<textarea id="journalRejectionReason" class="field" rows="3" maxlength="1000" placeholder="Explain why this journal is being rejected"></textarea></label><p class="toolbar"><button id="confirmYes" type="button">Confirm</button><button id="confirmNo" type="button" class="secondary">Cancel</button></p></div></section><section class="card" id="financialReports"><h2>Financial Statements and Management Reporting</h2><p class="muted">Official reports are calculated by the secured production reporting function from posted journal entries only. Draft, submitted, approved-but-unposted and rejected entries are excluded.</p><p class="muted">Trial Balance and Balance Sheet are cumulative as at the selected period end. Profit and Loss and cash movements use the selected period.</p><p><button id="runReports" type="button">Refresh Reports</button></p><div id="reportNotice" class="message">Reports have not yet been calculated.</div><h3>Management Summary</h3><div id="managementSummary" class="grid"></div><h3>Trial Balance — Cumulative as at period end</h3><div id="trialBalance"></div><h3>Profit and Loss — Selected period</h3><div id="profitLoss"></div><h3>Balance Sheet — As at period end</h3><div id="balanceSheet"></div><h3>Cash Flow Summary — Estimated classification</h3><div id="cashFlow"></div><p class="muted">Cash flow categories are estimated from posted journal counterpart-account classifications. Mixed-purpose journals require review; this summary is not represented as a fully classified IAS 7 statement.</p></section><section class="card" id="chartOfAccountsSection"><h2>Chart of Accounts</h2><div id="accounts"></div></section>
 <section class="card" id="journalRegisterSection"><h2>Journal Register</h2><p class="muted">Search journal numbers, descriptions and references. Filter by workflow status and entry date. The register also shows who prepared, submitted, approved and posted each journal.</p><div class="grid"><label>Search<input id="journalSearch" class="field" type="search" placeholder="Entry number, description or reference"></label><label>Status<select id="journalStatusFilter" class="field"><option value="">All statuses</option><option value="draft">Draft</option><option value="submitted">Submitted</option><option value="approved">Approved</option><option value="posted">Posted</option><option value="rejected">Rejected</option></select></label><label>From date<input id="journalFromDate" class="field" type="date"></label><label>To date<input id="journalToDate" class="field" type="date"></label></div><p class="toolbar"><button id="clearJournalFilters" type="button" class="secondary">Clear Filters</button><span id="journalFilterCount" class="muted"></span></p><div id="journals"></div></section>
 <section class="card" id="generalLedgerSection"><h2>General Ledger</h2><p class="muted">Account-by-account posted transactions with opening balance, debit and credit movements, and closing balance. Unposted journals are excluded at database level.</p><div class="grid"><label>Account<select id="ledgerAccount" class="field"></select></label><label>From date<input id="ledgerFrom" class="field" type="date"></label><label>To date<input id="ledgerTo" class="field" type="date"></label></div><p><button id="runGeneralLedger" type="button">Refresh General Ledger</button></p><div id="ledgerSummary" class="message">Select an account to view its ledger.</div><div id="generalLedgerRows"></div></section>
 
@@ -769,26 +769,60 @@ function populateReportPeriods(){
  periodsCache.forEach(p=>{const o=el("option","",p.period_name+" · "+p.start_date+" to "+p.end_date);o.value=p.id;select.append(o);});
  const current=periodsCache.find(p=>p.status==="open")||periodsCache[0];if(current)select.value=current.id;
 }
-function calculateReports(){
+async function calculateReports(){
  const period=periodsCache.find(p=>p.id===selectedAccountingPeriodId);
  if(!period){$("reportNotice").textContent="No accounting period is available.";return;}
- const posted=journalsCache.filter(j=>j.status==="posted"&&j.entry_date>=period.start_date&&j.entry_date<=period.end_date);
- const ids=new Set(posted.map(j=>j.id));
- const accountMap=new Map(accountsCache.map(a=>[a.id,a]));
- const totals=new Map();
- linesCache.filter(l=>ids.has(l.journal_id)).forEach(l=>{const a=accountMap.get(l.account_id);if(!a)return;const t=totals.get(a.id)||{debit:0,credit:0};t.debit+=Number(l.debit||0);t.credit+=Number(l.credit||0);totals.set(a.id,t);});
- const rows=accountsCache.filter(a=>a.is_active).map(a=>{const t=totals.get(a.id)||{debit:0,credit:0};const net=t.debit-t.credit;return {...a,...t,net,debitBalance:Math.max(net,0),creditBalance:Math.max(-net,0)};});
- const sum=(arr,key)=>arr.reduce((s,x)=>s+x[key],0);
- renderTable($("trialBalance"),["Code","Account","Type","Debit Balance","Credit Balance"],rows.map(a=>[a.code,a.name,a.account_type,money(a.debitBalance),money(a.creditBalance)]),"No accounts available.");
- const income=rows.filter(a=>a.account_type==="income"),expense=rows.filter(a=>a.account_type==="expense");
- const incomeTotal=sum(income,"credit")-sum(income,"debit"),expenseTotal=sum(expense,"debit")-sum(expense,"credit"),netResult=incomeTotal-expenseTotal;
- renderTable($("profitLoss"),["Description","Amount"],[...income.map(a=>[a.name,money(a.credit-a.debit)]),["Total Income",money(incomeTotal)],...expense.map(a=>[a.name,money(a.debit-a.credit)]),["Total Expenses",money(expenseTotal)],["Net Profit / (Loss)",money(netResult)]],"No income or expense accounts.");
- const assets=rows.filter(a=>a.account_type==="asset"),liabilities=rows.filter(a=>a.account_type==="liability"),equity=rows.filter(a=>a.account_type==="equity");
- const assetTotal=sum(assets,"net"),liabilityTotal=-sum(liabilities,"net"),equityTotal=-sum(equity,"net"),equityPlusResult=equityTotal+netResult,liabilitiesAndEquity=liabilityTotal+equityPlusResult;
- renderTable($("balanceSheet"),["Description","Amount"],[...assets.map(a=>[a.name,money(a.net)]),["Total Assets",money(assetTotal)],...liabilities.map(a=>[a.name,money(-a.net)]),["Total Liabilities",money(liabilityTotal)],...equity.map(a=>[a.name,money(-a.net)]),["Current Period Profit / (Loss)",money(netResult)],["Total Equity including current result",money(equityPlusResult)],["Total Liabilities & Equity",money(liabilitiesAndEquity)],["Balance Check (Assets less Liabilities & Equity)",money(assetTotal-liabilitiesAndEquity)]],"No balance sheet accounts.");
- const bank=rows.filter(a=>a.code==="1000"),bankDebits=sum(bank,"debit"),bankCredits=sum(bank,"credit");
- renderTable($("cashFlow"),["Description","Amount"],[["Recorded bank debits / receipts",money(bankDebits)],["Recorded bank credits / payments",money(bankCredits)],["Net recorded bank movement",money(bankDebits-bankCredits)]],"Corporate bank account (1000) not configured.");
- $("reportNotice").textContent=posted.length?posted.length+" posted journal(s) included for "+period.period_name+". All unposted entries are excluded.":"No posted journals exist in "+period.period_name+". Reports correctly show zero activity; draft opening transactions are not included.";
+ $("runReports").disabled=true;
+ $("reportNotice").textContent="Calculating official financial reports from posted journals…";
+ try{
+  const {data,error}=await db.rpc("frosttech_finance_get_consolidated_report",{p_start_date:period.start_date,p_end_date:period.end_date});
+  if(error)throw error;
+  if(!data||typeof data!=="object")throw new Error("The production reporting function returned no report data.");
+  const tb=Array.isArray(data.trial_balance)?data.trial_balance:[];
+  const tbRows=tb.map(a=>{const balance=Number(a.balance||0);return {...a,balance,debitBalance:Math.max(balance,0),creditBalance:Math.max(-balance,0)};});
+  const totalDebit=tbRows.reduce((s,a)=>s+a.debitBalance,0);
+  const totalCredit=tbRows.reduce((s,a)=>s+a.creditBalance,0);
+  const tbDifference=totalDebit-totalCredit;
+  const pl=data.profit_and_loss||{};
+  const bs=data.balance_sheet||{};
+  const cf=data.cash_flow||{};
+  const journals=data.journals||{};
+  const expenses=data.expenses||{};
+  const summary=$("managementSummary");summary.replaceChildren();
+  const metrics=[
+   ["Posted journals",Number(journals.posted_count||0).toLocaleString("en-NG")],
+   ["Trial Balance difference",money(tbDifference)],
+   ["Net profit / (loss)",money(pl.net_profit)],
+   ["Total assets",money(bs.assets)],
+   ["Total liabilities",money(bs.liabilities)],
+   ["Closing cash / bank",money(cf.closing_cash)]
+  ];
+  metrics.forEach(([label,value])=>{const box=el("div","metric");box.append(el("span","muted",label),el("strong","",value));summary.append(box);});
+  renderTable($("trialBalance"),["Account Code","Account Name","Type","Debit Balance","Credit Balance"],tbRows.map(a=>[a.account_code,a.account_name,a.account_type,money(a.debitBalance),money(a.creditBalance)]),"No active accounts available.");
+  renderTable($("profitLoss"),["Description","Amount"],[
+   ["Revenue",money(pl.revenue)],["Cost of Sales",money(pl.cost_of_sales)],["Gross Profit",money(pl.gross_profit)],
+   ["Operating Expenses",money(pl.operating_expenses)],["Total Expenses",money(pl.total_expenses)],["Net Profit / (Loss)",money(pl.net_profit)]
+  ],"No posted income or expense activity for this period.");
+  renderTable($("balanceSheet"),["Description","Amount"],[
+   ["Total Assets",money(bs.assets)],["Total Liabilities",money(bs.liabilities)],
+   ["Equity before current-period result",money(bs.equity_before_current_profit)],
+   ["Current accounting-period result",money(bs.current_period_profit)],
+   ["Total Equity",money(bs.total_equity)],["Liabilities + Equity",money(Number(bs.liabilities||0)+Number(bs.total_equity||0))],
+   ["Balance Difference",money(bs.balance_check)]
+  ],"No balance sheet data available.");
+  renderTable($("cashFlow"),["Description","Amount"],[
+   ["Opening cash and bank",money(cf.opening_cash)],["Net operating cash movement (estimated)",money(cf.operating)],
+   ["Net investing cash movement (estimated)",money(cf.investing)],["Net financing cash movement (estimated)",money(cf.financing)],
+   ["Net cash movement",money(cf.net_change)],["Closing cash and bank",money(cf.closing_cash)]
+  ],"No posted cash or bank movement for this period.");
+  const periodLabel=period.period_name||((period.start_date||"")+" to "+(period.end_date||""));
+  $("reportNotice").textContent=Number(journals.posted_count||0)+" posted journal(s) included for "+periodLabel+". Posted journal entries only. Cumulative balances are shown as at period end.";
+ }catch(error){
+  $("reportNotice").textContent="Financial reports could not be loaded: "+(error.message||"Unknown reporting error.");
+  $("reportNotice").className="message error";
+ }finally{
+  $("runReports").disabled=false;
+ }
 }
 
 function bankOpeningBalance(accountId){
