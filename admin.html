@@ -6386,9 +6386,14 @@ window.renderPayments = function renderPayments(payments) {
     home.classList.toggle("hidden", Boolean(page));
     toolbar.classList.toggle("hidden", !page);
     // Report the screen from the single function that controls workspace visibility.
-    window.dispatchEvent(new CustomEvent("ft-admin-screen-change", {
-      detail: { screen: page ? page.id : "admin-home" }
-    }));
+    const screenKey = page ? page.id : "admin-home";
+    if (typeof window.ftAdminUsageTrack === "function") {
+      window.ftAdminUsageTrack(screenKey);
+    } else {
+      window.dispatchEvent(new CustomEvent("ft-admin-screen-change", {
+        detail: { screen: screenKey }
+      }));
+    }
     if (page) {
       title.textContent = page.dataset.adminTitle || "Administration Workspace";
       document.title = title.textContent + " | FrostTech Admin";
@@ -6608,6 +6613,9 @@ window.renderPayments = function renderPayments(payments) {
     });
     return queue;
   }
+
+  // Expose the tracker to the workspace renderer for a direct, reliable call.
+  window.ftAdminUsageTrack = track;
 
   function getVisibleScreen() {
     const activePage = Array.from(document.querySelectorAll(".admin-page-section[data-admin-title]"))
