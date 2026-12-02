@@ -6605,11 +6605,32 @@ window.renderPayments = function renderPayments(payments) {
     return queue;
   }
 
-  window.addEventListener("ft-admin-screen-change", event => track(event.detail && event.detail.screen));
-  window.addEventListener("popstate", () => track(location.hash.slice(1) || "admin-home"));
-  window.addEventListener("pageshow", () => track(location.hash.slice(1) || "admin-home"));
+  function getVisibleScreen() {
+    const activePage = Array.from(document.querySelectorAll(".admin-page-section[data-admin-title]"))
+      .find(section => !section.classList.contains("hidden"));
+    return activePage ? activePage.id : "admin-home";
+  }
+
+  // Observe the actual workspace visibility as a fallback to navigation events.
+  // This also catches back/home transitions that only change the hidden class.
+  const screenElements = [
+    document.getElementById("adminHomeOverview"),
+    ...document.querySelectorAll(".admin-page-section[data-admin-title]")
+  ].filter(Boolean);
+  if (typeof MutationObserver === "function" && screenElements.length) {
+    const screenObserver = new MutationObserver(() => track(getVisibleScreen()));
+    screenElements.forEach(element => {
+      screenObserver.observe(element, { attributes: true, attributeFilter: ["class"] });
+    });
+  }
+
+  window.addEventListener("ft-admin-screen-change", event => {
+    track((event.detail && event.detail.screen) || getVisibleScreen());
+  });
+  window.addEventListener("popstate", () => track(getVisibleScreen()));
+  window.addEventListener("pageshow", () => track(getVisibleScreen()));
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible") track(location.hash.slice(1) || "admin-home");
+    if (document.visibilityState === "visible") track(getVisibleScreen());
   });
   window.addEventListener("pagehide", () => {
     queue = queue.then(() => closeVisit()).catch(error => {
@@ -6626,7 +6647,7 @@ window.renderPayments = function renderPayments(payments) {
     }
   });
 
-  track(location.hash.slice(1) || "admin-home");
+  track(getVisibleScreen());
 })();
 </script>
 
