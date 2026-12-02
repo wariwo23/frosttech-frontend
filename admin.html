@@ -5964,43 +5964,63 @@ button{padding:11px 16px;border:0;border-radius:7px;background:#596579;color:#ff
 
 
 <script>
-/* Super Admin screen usage telemetry. Stores screen identifiers and timestamps only. */
+/* Super Admin screen usage telemetry. The database RPC itself enforces Super Admin authorization. */
 (function () {
   const client = window.supabaseClient;
   if (!client || typeof client.rpc !== "function") return;
-  let visitId = null, activeKey = null, switching = false;
+  let visitId = null, activeKey = null;
+  let queue = Promise.resolve();
   const sessionId = crypto.randomUUID();
-  function closeVisit() {
+
+  async function closeVisit() {
     if (!visitId) return;
-    const id = visitId; visitId = null;
-    client.rpc("admin_screen_usage_close", { p_id: id }).catch(() => {});
+    const id = visitId;
+    visitId = null;
+    const result = await client.rpc("admin_screen_usage_close", { p_id: id });
+    if (result.error) throw result.error;
   }
-  async function track(next) {
-    next = String(next || "admin-home").toLowerCase();
-    if (!/^[a-z0-9][a-z0-9._-]{0,79}$/.test(next) || switching || next === activeKey) return;
-    switching = true;
-    try {
-      closeVisit();
-      activeKey = next;
-      const role = await client.rpc("admin_get_my_role");
-      if (role.error || role.data !== "super_admin") return;
-      const opened = await client.rpc("admin_screen_usage_open", { p_screen_key: next, p_session_id: sessionId });
-      if (!opened.error) visitId = opened.data;
-    } catch (_) {
-      /* Monitoring must never interrupt administration. */
-    } finally { switching = false; }
+
+  function track(screen) {
+    const next = String(screen || "admin-home").toLowerCase();
+    if (!/^[a-z0-9][a-z0-9._-]{0,79}$/.test(next) || next === activeKey) return;
+    activeKey = next;
+    queue = queue.then(async () => {
+      try {
+        await closeVisit();
+        const session = await client.auth.getSession();
+        if (!session.data?.session) return;
+        const opened = await client.rpc("admin_screen_usage_open", {
+          p_screen_key: next,
+          p_session_id: sessionId
+        });
+        if (opened.error) throw opened.error;
+        visitId = opened.data;
+      } catch (error) {
+        console.warn("FrostTech screen usage tracking:", error.message || error);
+      }
+    });
   }
-  window.addEventListener("ft-admin-screen-change", e => track(e.detail?.screen));
-  window.addEventListener("hashchange", () => track(location.hash.slice(1) || "admin-home"));
+
+  window.addEventListener("ft-admin-screen-change", event => track(event.detail?.screen));
   window.addEventListener("popstate", () => track(location.hash.slice(1) || "admin-home"));
   window.addEventListener("pageshow", () => track(location.hash.slice(1) || "admin-home"));
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible") track(location.hash.slice(1) || "admin-home");
   });
-  window.addEventListener("pagehide", closeVisit);
+  window.addEventListener("pagehide", () => {
+    if (visitId) {
+      const id = visitId;
+      visitId = null;
+      client.rpc("admin_screen_usage_close", { p_id: id });
+    }
+  });
   client.auth.onAuthStateChange((_event, session) => {
-    if (!session?.user) closeVisit();
-    else track(location.hash.slice(1) || "admin-home");
+    if (!session?.user) {
+      queue = queue.then(closeVisit).catch(() => {});
+      activeKey = null;
+    } else {
+      track(location.hash.slice(1) || "admin-home");
+    }
   });
   track(location.hash.slice(1) || "admin-home");
 })();
