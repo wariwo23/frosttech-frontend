@@ -91,6 +91,17 @@ main{max-width:1180px;margin:auto;padding:20px 16px 50px}.card{background:#fff;b
 <div class="table-wrap"><table><thead><tr><th>Reference / deadline</th><th>Due</th><th>Status</th><th>Owner</th></tr></thead><tbody id="calendarRows"><tr><td colspan="4">Loading…</td></tr></tbody></table></div>
 <h3>Reminder and change history</h3><div id="calendarHistory" class="muted">Select an obligation to view its history.</div>
 </section>
+<section class="card" id="complianceEscalationCard">
+<h2>Compliance Risk & Escalation Register</h2>
+<p class="muted">Super Administrator read-only oversight of existing compliance deadline escalation history and statutory filing risk alerts. The daily scheduler records overdue reminder stages; the statutory risk scheduler separately records overdue filings, missing acceptance evidence and payment reconciliation risks. This panel does not create, resolve or suppress alerts.</p>
+<div class="actions"><button id="refreshComplianceEscalations" type="button" class="secondary">Refresh escalation records</button></div>
+<div id="complianceEscalationStatus" class="status" role="status">Loading compliance escalation history…</div>
+<div id="complianceEscalationMetrics" class="grid"></div>
+<h3>Statutory filing risk escalations</h3>
+<div class="table-wrap"><table><thead><tr><th>Raised</th><th>Filing reference</th><th>Risk</th><th>Stage</th><th>Recipient</th><th>Notification</th><th>Reason</th></tr></thead><tbody id="statutoryRiskEscalationRows"><tr><td colspan="7">Loading…</td></tr></tbody></table></div>
+<h3>Compliance deadline overdue history</h3>
+<div class="table-wrap"><table><thead><tr><th>Raised</th><th>Source</th><th>Reference</th><th>Due date</th><th>Stage</th><th>Recipient</th><th>Notification</th></tr></thead><tbody id="complianceOverdueEscalationRows"><tr><td colspan="7">Loading…</td></tr></tbody></table></div>
+</section>
 <section class="card" id="yearEndReadinessCard">
 <h2>Year-End Reconciliation & Readiness Centre</h2>
 <p class="muted">Read-only control summary for accounting close preparation. It identifies outstanding items without posting journals, changing reconciliations, approving financial statements or closing an accounting period.</p>
@@ -1108,6 +1119,32 @@ async function loadCorporateIdentity(){
   status.textContent="Corporate identity profile loaded. Evidence status: "+p.identity_verification_status+".";
  }catch(e){status.textContent="Corporate identity profile could not be loaded: "+(e.message||"Access denied.");}
 }
+async function loadComplianceEscalations(){
+ const status=field("complianceEscalationStatus"),metrics=field("complianceEscalationMetrics");
+ const riskBody=field("statutoryRiskEscalationRows"),overdueBody=field("complianceOverdueEscalationRows");
+ status.textContent="Loading protected compliance escalation history…";
+ try{
+  const [risk,reminders]=await Promise.all([
+   db.from("ft_statutory_risk_escalation_log").select("id,filing_id,risk_type,escalation_stage,recipient_user_id,reason,notification_id,created_at").order("created_at",{ascending:false}).limit(500),
+   db.from("ft_compliance_calendar_reminder_log").select("id,source_type,source_id,source_reference,reminder_stage,recipient_user_id,due_date,notification_id,created_at").like("reminder_stage","overdue_%").order("created_at",{ascending:false}).limit(500)
+  ]);
+  if(risk.error)throw risk.error;if(reminders.error)throw reminders.error;
+  const riskRows=risk.data||[],overdueRows=reminders.data||[];
+  const metric=(label,value)=>'<div class="metric"><span>'+esc(label)+'</span><strong>'+esc(value)+'</strong></div>';
+  metrics.innerHTML=metric("Statutory risk escalations",riskRows.length)+
+   metric("Overdue compliance reminders",overdueRows.length)+
+   metric("Overdue filing alerts",riskRows.filter(x=>x.risk_type==="overdue_filing").length)+
+   metric("Missing acceptance / closure evidence",riskRows.filter(x=>x.risk_type==="missing_acknowledgement").length)+
+   metric("Payment reconciliation risks",riskRows.filter(x=>["payment_reconciliation_variance","missing_payment_reconciliation"].includes(x.risk_type)).length);
+  riskBody.innerHTML=riskRows.length?riskRows.map(x=>'<tr><td>'+esc(date(x.created_at))+'</td><td><code>'+esc(x.filing_id)+'</code></td><td>'+esc(String(x.risk_type||"").replaceAll("_"," "))+'</td><td>'+esc(String(x.escalation_stage||"").replaceAll("_"," "))+'</td><td><code>'+esc(x.recipient_user_id)+'</code></td><td>'+esc(x.notification_id||"Not linked")+'</td><td>'+esc(x.reason)+'</td></tr>').join(""):'<tr><td colspan="7">No statutory filing risk escalations recorded.</td></tr>';
+  overdueBody.innerHTML=overdueRows.length?overdueRows.map(x=>'<tr><td>'+esc(date(x.created_at))+'</td><td>'+esc(String(x.source_type||"").replaceAll("_"," "))+'</td><td>'+esc(x.source_reference||x.source_id)+'</td><td>'+esc(date(x.due_date))+'</td><td>'+esc(String(x.reminder_stage||"").replaceAll("_"," "))+'</td><td><code>'+esc(x.recipient_user_id)+'</code></td><td>'+esc(x.notification_id||"Not linked")+'</td></tr>').join(""):'<tr><td colspan="7">No overdue compliance reminder escalations recorded.</td></tr>';
+  status.textContent="Escalation history refreshed. "+riskRows.length+" statutory risk record(s) and "+overdueRows.length+" overdue deadline reminder(s) loaded. Historical records are read-only.";
+ }catch(e){
+  status.textContent="Compliance escalation history unavailable: "+(e.message||"Super Administrator access required.");
+  riskBody.innerHTML='<tr><td colspan="7">Could not load statutory risk escalations.</td></tr>';
+  overdueBody.innerHTML='<tr><td colspan="7">Could not load overdue reminder history.</td></tr>';
+ }
+}
 async function load(){
  reportStatus.textContent="Loading governance and statutory records…";
  await loadCorporateIdentity();
@@ -1116,6 +1153,7 @@ async function load(){
  rows=data||[];
  populateFilingActions();
  await loadCalendar();
+ await loadComplianceEscalations();
  await loadPostClosePackOptions();
  populateAnnualReviews();
  const types=[...new Set(rows.map(r=>r.record_type))];
@@ -1149,6 +1187,7 @@ async function init(){
  }catch(e){status.textContent="Access or report loading failed: "+(e.message||"Please sign in again through the Super Administrator portal.");}
 }
 filingSelect.addEventListener("change",selectFiling);
+field("refreshComplianceEscalations").addEventListener("click",loadComplianceEscalations);
 field("refreshYearEndReadiness").addEventListener("click",loadYearEndReadiness);
 field("refreshYearEndCloseGate").addEventListener("click",loadYearEndCloseGate);
 field("refreshPostClosePacks").addEventListener("click",loadPostClosePackOptions);
