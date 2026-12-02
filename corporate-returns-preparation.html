@@ -510,7 +510,7 @@ async function createStatutoryFiling(){
  }catch(e){status.textContent="Record not created: "+(e.message||"The database rejected the request.");}
  finally{button.disabled=false;}
 }
-function recordActualStatutorySubmission(){
+async function recordActualStatutorySubmission(){
  const filingId=filingSelect.value,status=field("actualSubmissionStatus"),btn=field("recordActualSubmission");
  const selected=rows.find(x=>x.record_type==="statutory_filing"&&x.record_id===filingId);
  if(!selected){status.textContent="Select a statutory filing first.";return;}
