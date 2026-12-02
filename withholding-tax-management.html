@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Withholding Tax Management | FrostTech</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6fa;color:#172333;font:15px Arial,sans-serif}header{background:#063b70;color:#fff;padding:18px}main{max-width:1100px;margin:auto;padding:16px}.card{background:#fff;border:1px solid #dce3eb;border-radius:10px;padding:16px;margin:14px 0}.muted{color:#607284;font-size:13px}.message{padding:11px;border-radius:7px;background:#e8f3ff;color:#06477c;overflow-wrap:anywhere}.error{background:#ffebee;color:#a11919}.success{background:#e7f6ec;color:#176534}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}.metric{background:#f4f7fa;border:1px solid #e2e8ef;border-radius:8px;padding:14px}.metric strong{display:block;font-size:23px;margin-top:8px}.tablewrap{overflow:auto}table{border-collapse:collapse;width:100%;min-width:700px;font-size:13px}th,td{padding:9px;border:1px solid #dce3eb;text-align:left;vertical-align:top}th{background:#edf3f8}button{background:#0879c9;color:#fff;border:0;border-radius:6px;padding:10px 14px;font-weight:bold;cursor:pointer;margin:4px}.back{color:#fff}.hidden{display:none!important}
+</style></head><body>
+<header><h1>FrostTech HVAC and Refrigeration</h1><p>Super Administrator · Withholding Tax Management</p><p><a class="back" href="tax-administration.html">← Return to Tax Administration</a></p></header>
+<main>
+<section class="card"><h2>Administrator Access</h2><p id="access" class="message">Verifying Super Administrator session…</p><p id="identity" class="muted"></p><button id="refresh">Refresh WHT Overview</button></section>
+<section id="workspace" class="hidden">
+<section class="card"><h2>WHT Control Overview</h2><p class="muted">Read-only oversight of existing supplier tax profiles, effective WHT rules, supplier deductions, assessments, remittances and certificates. This page does not create deductions, change rates, approve payments or file returns.</p><div id="metrics" class="grid"></div></section>
+<section class="card"><h2>Regulatory Transition</h2><p class="message">The Federal Ministry of Finance announced the Deduction of Tax at Source (Withholding) Regulations, 2026 on 30 November 2026, with an announced effective date of 1 January 2027. The Ministry’s announcement describes a monthly ₦8 million threshold for qualifying small-company supplier payments with valid Tax IDs, a self-declaration exemption for qualifying small-company recipients, and tax-credit protection where deductions are evidenced but not remitted.</p><p class="muted">Do not apply these changes to 2026 transactions. The complete gazetted text and implementing guidance must be checked before configuring detailed classifications, thresholds, exemptions or rates. Future-dated tax rules can be maintained in Tax Rate Configuration by the Super Administrator.</p><p><a href="https://www.finance.gov.ng/post?slug=FEDERAL+GOVERNMENT+APPROVES" target="_blank" rel="noopener">Federal Ministry of Finance announcement</a> · <a href="https://www.jrb.gov.ng/policies-reforms" target="_blank" rel="noopener">Joint Revenue Board policy archive</a></p></section>
+<section class="card"><h2>Configured WHT Rules</h2><p class="muted">Rates are displayed exactly as configured. No rate is assumed or recommended here.</p><div id="rules"></div></section>
+<section class="card"><h2>Supplier Profile Verification</h2><p class="muted">Supplier-submitted profiles are verified in the existing Finance tax workspace. Tax identifiers are deliberately not displayed on this overview.</p><div id="profiles"></div></section>
+<section class="card"><h2>Supplier Settlement Withholding</h2><p class="muted">Summary of WHT already calculated and snapshotted by the existing supplier-settlement workflow. No settlement is changed here.</p><div id="settlements"></div></section>
+<section class="card"><h2>Assessment, Remittance and Certificate Registers</h2><div id="records"></div><p class="muted">Use the existing secured Finance Tax Administration workspace for recording permitted remittance and certificate evidence. Recording evidence does not initiate a payment or statutory filing.</p><p><a href="finance-tax-admin.html">Open existing Finance Tax Administration workspace</a> · <a href="tax-assessment-records.html">Open Tax Assessment Records</a> · <a href="tax-rate-configuration.html">Open Tax Rate Configuration</a></p></section>
+</section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script>
+"use strict";
+const db=window.supabase.createClient("https://nftxptjpgidcsgtaltjn.supabase.co","sb_publishable_9b9QzhXqSJflCKDUc2sQnA_p4f0pblV");
+const $=id=>document.getElementById(id);
+function status(message,kind=""){ $("access").textContent=message;$("access").className="message "+kind; }
+function money(v){return "₦"+Number(v||0).toLocaleString("en-NG",{minimumFractionDigits:2,maximumFractionDigits:2});}
+function metric(label,value){const b=document.createElement("div");b.className="metric";const l=document.createElement("span");l.textContent=label;const n=document.createElement("strong");n.textContent=Number(value||0).toLocaleString("en-NG");b.append(l,n);return b;}
+function table(root,heads,rows){root.replaceChildren();if(!rows.length){const p=document.createElement("p");p.className="muted";p.textContent="No records available.";root.append(p);return;}const w=document.createElement("div");w.className="tablewrap";const t=document.createElement("table"),h=document.createElement("thead"),hr=document.createElement("tr");heads.forEach(x=>{const th=document.createElement("th");th.textContent=x;hr.append(th)});h.append(hr);t.append(h);const b=document.createElement("tbody");rows.forEach(row=>{const tr=document.createElement("tr");row.forEach(x=>{const td=document.createElement("td");td.textContent=x==null?"—":String(x);tr.append(td)});b.append(tr)});t.append(b);w.append(t);root.append(w);}
+const dt=v=>v?new Date(v).toLocaleDateString("en-NG"):"—";
+async function load(){
+ try{
+  const {data:{user},error}=await db.auth.getUser();if(error)throw error;if(!user)throw new Error("Sign in through the Super Administrator entry first.");
+  const {data:role,error:re}=await db.rpc("admin_get_my_role");if(re)throw re;if(role!=="super_admin")throw new Error("Withholding Tax Management is restricted to the Super Administrator.");
+  $("identity").textContent=user.email+" · Super Administrator";$("workspace").classList.remove("hidden");
+  const [rules,profiles,settlements,assessments,remittances,certificates]=await Promise.all([
+   db.from("frosttech_tax_rules").select("id,tax_type,direction,transaction_category,tax_classification,rate,calculation_basis,legal_reference,effective_from,effective_until,is_active,entity_type,residency_status").eq("tax_type","WHT").order("effective_from",{ascending:false}),
+   db.from("frosttech_supplier_tax_profiles").select("supplier_id,verification_status,updated_at").order("updated_at",{ascending:false}),
+   db.from("frosttech_supplier_settlements").select("settlement_number,gross_entitlement,wht_base,wht_rate,wht_amount,net_payable,status,prepared_at,tax_rule_snapshot").order("prepared_at",{ascending:false}).limit(500),
+   db.from("frosttech_tax_assessments").select("id,transaction_type,transaction_id,direction,tax_type,taxable_base,applied_rate,tax_amount,assessment_status,assessed_at").eq("tax_type","WHT").order("assessed_at",{ascending:false}).limit(500),
+   db.from("frosttech_tax_remittances").select("amount,status,remittance_reference,remittance_date,created_at").eq("tax_type","WHT").order("created_at",{ascending:false}).limit(500),
+   db.from("frosttech_tax_certificates").select("certificate_type,certificate_reference,issued_at,created_at").order("created_at",{ascending:false}).limit(500)
+  ]);
+  for(const r of [rules,profiles,settlements,assessments,remittances,certificates])if(r.error)throw r.error;
+  const now=Date.now(),active=(rules.data||[]).filter(x=>x.is_active),future=active.filter(x=>new Date(x.effective_from).getTime()>now);
+  const verified=profiles.data.filter(x=>x.verification_status==="verified").length,pending=profiles.data.filter(x=>x.verification_status==="pending").length,rejected=profiles.data.filter(x=>x.verification_status==="rejected").length;
+  const totalWht=settlements.data.reduce((a,x)=>a+Number(x.wht_amount||0),0);
+  const counts=[["WHT Rules",rules.data.length],["Active Rules",active.length],["Future-Dated Rules",future.length],["Supplier Profiles",profiles.data.length],["Verified Profiles",verified],["Pending Verification",pending],["WHT Settlements",settlements.data.length],["WHT Assessed",assessments.data.length],["WHT Remittance Records",remittances.data.length],["Tax Certificates",certificates.data.length]];
+  const m=$("metrics");m.replaceChildren();counts.forEach(([l,v])=>m.append(metric(l,v)));
+  table($("rules"),["Direction","Category","Classification","Rate","Basis","Entity / Residency","Effective From","Until","Status"],rules.data.map(r=>[r.direction,r.transaction_category,r.tax_classification,Number(r.rate)+"%",r.calculation_basis,r.entity_type+" / "+r.residency_status,dt(r.effective_from),dt(r.effective_until),r.is_active?"Active":"Retired"]));
+  table($("profiles"),["Verification status","Count"],[["Verified",verified],["Pending",pending],["Rejected",rejected],["Total",profiles.data.length]]);
+  table($("settlements"),["Settlement","Gross entitlement","WHT base","WHT rate","WHT amount","Net payable","Status","Prepared"],settlements.data.map(s=>[s.settlement_number,money(s.gross_entitlement),money(s.wht_base),Number(s.wht_rate||0)+"%",money(s.wht_amount),money(s.net_payable),s.status,dt(s.prepared_at)]));
+  table($("records"),["Register","Count","Recorded WHT total"],[["WHT assessments",assessments.data.length,money(assessments.data.reduce((a,x)=>a+Number(x.tax_amount||0),0))],["WHT remittances",remittances.data.length,money(remittances.data.reduce((a,x)=>a+Number(x.amount||0),0))],["Certificates",certificates.data.length,"—"]]);
+  status("Super Administrator access verified. WHT oversight data loaded. No tax rates, profiles, assessments or payments were changed.","success");
+ }catch(e){$("workspace").classList.add("hidden");status(e.message||"Unable to load WHT management.","error");}
+}
+$("refresh").onclick=load;load();
+</script></body></html>
