@@ -59,6 +59,12 @@ main{max-width:1180px;margin:auto;padding:20px 16px 50px}.card{background:#fff;b
 <h2>Corporate governance and statutory records</h2>
 <p class="muted">Read-only Super Administrator preparation report covering board meetings, resolutions, statutory filings, annual reviews, governance archive and filing-readiness evidence including acknowledgements, payment reconciliation and escalations. Source registers remain authoritative. Applicability, filing accuracy and statutory submission must be confirmed by management and the relevant professional adviser.</p>
 <div id="statusReport" class="status" role="status">Loading records…</div>
+<section class="card" id="corporateIdentityCard">
+<h2>Corporate Identity & Statutory Profile</h2>
+<p class="muted">Super Administrator view. Particulars supplied by management are clearly distinguished from details verified against original CAC and tax documents.</p>
+<div id="corporateIdentityStatus" class="status" role="status">Loading corporate identity…</div>
+<div class="table-wrap"><table style="min-width:0"><tbody id="corporateIdentityRows"><tr><td>Loading…</td></tr></tbody></table></div>
+</section>
 <div class="grid" id="metrics"></div>
 <section class="card" id="complianceCalendarCard">
 <h2>Statutory Obligations & Deadline Register</h2>
@@ -1076,8 +1082,34 @@ async function loadYearEndReadiness(){
   status.textContent="Loaded "+periods.length+" accounting period(s). This is a diagnostic summary; zero indicators do not by themselves certify readiness.";
  }catch(e){status.textContent="Year-end readiness could not be loaded: "+(e.message||"Access denied.");}
 }
+async function loadCorporateIdentity(){
+ const status=field("corporateIdentityStatus"), rowsHost=field("corporateIdentityRows");
+ status.textContent="Loading the protected corporate statutory profile…";
+ try{
+  const {data,error}=await db.from("ft_corporate_statutory_profile")
+   .select("legal_name,registration_number,incorporation_date,company_type,registered_office_address,financial_year_end,authorised_share_capital,issued_share_capital,currency_code,tax_identification_number,registration_authority,governing_legislation,place_of_issue,registrar_general,status,identity_verification_status,identity_source,identity_verified_at")
+   .order("created_at",{ascending:false}).limit(1);
+  if(error)throw error;
+  const p=(data||[])[0];
+  if(!p){rowsHost.innerHTML="<tr><td>No corporate identity profile has been recorded.</td></tr>";status.textContent="No profile found.";return;}
+  const items=[
+   ["Registered legal name",p.legal_name],["CAC registration number",p.registration_number],
+   ["Incorporation date",p.incorporation_date],["Company classification",p.company_type],
+   ["Registration authority",p.registration_authority],["Governing legislation",p.governing_legislation],
+   ["Corporate Tax Identification Number",p.tax_identification_number],["Place of issue",p.place_of_issue],
+   ["Registrar-General",p.registrar_general],["Registered office",p.registered_office_address],
+   ["Financial year-end",p.financial_year_end],["Authorised share capital",p.authorised_share_capital==null?"Not recorded":Number(p.authorised_share_capital).toLocaleString("en-NG")+" "+p.currency_code],
+   ["Issued share capital",p.issued_share_capital==null?"Not recorded":Number(p.issued_share_capital).toLocaleString("en-NG")+" "+p.currency_code],
+   ["Profile status",p.status],["Identity evidence status",p.identity_verification_status],
+   ["Verification date",p.identity_verified_at],["Source note",p.identity_source]
+  ];
+  rowsHost.innerHTML=items.map(x=>"<tr><th style='width:36%'>"+esc(x[0])+"</th><td>"+esc(x[1])+"</td></tr>").join("");
+  status.textContent="Corporate identity profile loaded. Evidence status: "+p.identity_verification_status+".";
+ }catch(e){status.textContent="Corporate identity profile could not be loaded: "+(e.message||"Access denied.");}
+}
 async function load(){
  reportStatus.textContent="Loading governance and statutory records…";
+ await loadCorporateIdentity();
  const {data,error}=await db.rpc("ft_get_corporate_returns_preparation");
  if(error)throw error;
  rows=data||[];
