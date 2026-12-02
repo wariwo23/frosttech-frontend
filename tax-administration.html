@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tax Administration | FrostTech</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6fa;color:#172333;font:15px Arial,sans-serif}header{background:#063b70;color:#fff;padding:18px}main{max-width:1100px;margin:auto;padding:16px}.card{background:#fff;border:1px solid #dce3eb;border-radius:10px;padding:16px;margin:14px 0}.muted{color:#607284;font-size:13px}.message{padding:11px;border-radius:7px;background:#e8f3ff;color:#06477c;overflow-wrap:anywhere}.error{background:#ffebee;color:#a11919}.success{background:#e7f6ec;color:#176534}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}.metric{background:#f4f7fa;border:1px solid #e2e8ef;border-radius:8px;padding:14px}.metric strong{display:block;font-size:24px;margin-top:8px}.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.tile{display:flex;min-height:100px;align-items:center;justify-content:center;text-align:center;background:#f7f9fc;border:1px solid #dce3eb;border-radius:9px;padding:15px;color:#063b70;text-decoration:none;font-weight:bold;line-height:1.4}.tile:active{background:#eaf2fa}button{background:#0879c9;color:white;border:0;border-radius:6px;padding:10px 14px;font-weight:bold;margin:4px}a.back{color:white}.pill{display:inline-block;background:#edf3f8;border-radius:20px;padding:5px 9px;font-size:12px}@media(max-width:420px){.tiles{grid-template-columns:1fr}}
+</style></head><body>
+<header><h1>FrostTech HVAC and Refrigeration</h1><p>Tax Administration Command Centre</p><p><a class="back" href="finance-admin.html">← Return to Finance Administration</a></p></header>
+<main>
+<section class="card"><h2>Administrator Access</h2><p id="access" class="message">Checking authenticated Super Administrator session…</p><p id="identity" class="muted"></p><button id="refresh">Refresh Overview</button></section>
+<section id="workspace" class="hidden">
+<section class="card"><h2>Tax Administration Overview</h2><p class="muted">Read-only control overview. Detailed operational records remain in their existing secured workspaces. No rates, assessments, payments or statutory filings are changed here.</p><div id="metrics" class="grid"></div><p id="generated" class="muted"></p></section>
+<section class="card"><h2>Current Tax Configuration Status</h2><div id="vatStatus" class="message"></div><p class="muted">Tax rates and effective dates are configured separately under Tax Rate Configuration. No tax rate is assumed or activated by this dashboard.</p></section>
+<section class="card"><h2>Tax Administration Workspaces</h2><div class="tiles">
+<a class="tile" href="finance-tax-admin.html">Supplier Tax Profiles &amp; Tax Operations</a>
+<a class="tile" href="finance-reports.html">Consolidated Finance &amp; Tax Reports</a>
+<a class="tile" href="finance-documents.html">Private Finance Evidence Documents</a>
+<a class="tile" href="bookkeeping-admin.html">Bookkeeping &amp; Financial Registers</a>
+</div></section>
+<section class="card"><h2>Administration Boundaries</h2><ul><li>Super Administrator retains overall tax configuration and statutory oversight.</li><li>Existing Finance permissions and database row-level security remain in force.</li><li>This overview is read-only and does not submit returns, contact a tax authority or initiate payments.</li><li>Tax rate configuration, assessments, withholding tax, VAT, remittances and filing records remain separate roadmap work items.</li></ul></section>
+</section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script>
+"use strict";
+const db=window.supabase.createClient("https://nftxptjpgidcsgtaltjn.supabase.co","sb_publishable_9b9QzhXqSJflCKDUc2sQnA_p4f0pblV");
+const $=id=>document.getElementById(id);
+function show(message,kind=""){ $("access").textContent=message;$("access").className="message "+kind; }
+function metric(label,value){const box=document.createElement("div");box.className="metric";const title=document.createElement("span");title.textContent=label;const number=document.createElement("strong");number.textContent=Number(value||0).toLocaleString("en-NG");box.append(title,number);return box;}
+async function load(){
+ try{
+  const {data:{user},error}=await db.auth.getUser();if(error)throw error;if(!user)throw new Error("Sign in through the Super Administrator or Finance Administration entry first.");
+  const {data:role,error:roleError}=await db.rpc("admin_get_my_role");if(roleError)throw roleError;
+  if(role!=="super_admin")throw new Error("This Tax Administration Command Centre is reserved for the Super Administrator.");
+  $("identity").textContent=user.email+" · Super Administrator";
+  const {data,error:overviewError}=await db.rpc("frosttech_super_admin_get_tax_administration_overview");if(overviewError)throw overviewError;
+  if(!data||data.success!==true||data.read_only!==true)throw new Error("The tax administration overview could not be verified.");
+  const counts=data.record_counts||{};const metrics=$("metrics");metrics.replaceChildren();
+  [["Tax Rules","tax_rules"],["Tax Assessments","tax_assessments"],["Supplier Tax Profiles","supplier_tax_profiles"],["Tax Remittances","tax_remittances"],["Tax Certificates","tax_certificates"],["Tax Audit Events","tax_audit_events"],["Statutory Filings","statutory_filings"],["Annual Reviews","statutory_annual_reviews"],["Tax Return Periods","tax_return_periods"],["Tax Payment Authorisations","tax_payment_authorisations"],["Tax Reconciliations","tax_reconciliations"]].forEach(([label,key])=>metrics.append(metric(label,counts[key])));
+  const v=data.vat_settings||{};const state=v.vat_enabled?"Enabled":"Disabled";const mode=v.vat_mode||"not configured";$("vatStatus").textContent="VAT status: "+state+" · Mode: "+mode+" · Rate: "+(v.vat_rate==null?"Not configured":v.vat_rate+"%")+" · Effective date: "+(v.effective_at?new Date(v.effective_at).toLocaleString():"Not set");
+  $("generated").textContent="Overview generated: "+new Date(data.generated_at).toLocaleString()+" · Read-only summary";
+  $("workspace").classList.remove("hidden");show("Super Administrator access verified.","success");
+ }catch(e){$("workspace").classList.add("hidden");show(e.message||"Unable to load tax administration.","error");}
+}
+$("refresh").addEventListener("click",load);load();
+</script></body></html>
