@@ -6385,6 +6385,10 @@ window.renderPayments = function renderPayments(payments) {
     pages.forEach((item) => item.classList.toggle("hidden", item !== page));
     home.classList.toggle("hidden", Boolean(page));
     toolbar.classList.toggle("hidden", !page);
+    // Report the screen from the single function that controls workspace visibility.
+    window.dispatchEvent(new CustomEvent("ft-admin-screen-change", {
+      detail: { screen: page ? page.id : "admin-home" }
+    }));
     if (page) {
       title.textContent = page.dataset.adminTitle || "Administration Workspace";
       document.title = title.textContent + " | FrostTech Admin";
