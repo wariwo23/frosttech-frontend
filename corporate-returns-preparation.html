@@ -477,7 +477,7 @@ async function recordOfficialStatutoryAcceptance(){
  }catch(e){status.textContent="Acceptance not recorded: "+(e.message||"Database validation failed.");}
  finally{btn.disabled=false;}
 }
-async async function createStatutoryFiling(){
+async function createStatutoryFiling(){
  const status=field("createStatutoryFilingStatus"),button=field("createStatutoryFiling");
  const authority=val("newFilingAuthority"),due=val("newFilingDueDate");
  if(authority.length<3||!due){status.textContent="Enter the verified authority and confirmed due date.";return;}
