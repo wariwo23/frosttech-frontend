@@ -212,6 +212,22 @@ main{max-width:1180px;margin:auto;padding:20px 16px 50px}.card{background:#fff;b
 <section class="card" id="filingActionCard">
 <h2>Super Administrator filing action centre</h2>
 <p class="muted">Update an existing statutory filing record. The database rechecks Super Administrator authority and validates required references and active document-vault records. This screen does not initiate payment or submit a return.</p>
+<div class="annual-evidence-section" id="createStatutoryFilingPanel">
+<h3>Create corporate statutory filing record</h3>
+<p class="muted">Create an internal tracking record only. Confirm legal applicability, authority and due date from current official guidance or a qualified adviser. No filing, payment or regulator contact occurs here.</p>
+<div class="grid">
+<div class="field"><label for="newFilingType">Filing category</label><select id="newFilingType"><option value="annual_return">Annual return</option><option value="annual_accounts">Annual accounts</option><option value="director_change">Director change</option><option value="secretary_change">Secretary change</option><option value="share_allotment">Share allotment</option><option value="share_transfer">Share transfer</option><option value="beneficial_ownership">Beneficial ownership</option><option value="registered_office_change">Registered office change</option><option value="charges">Charges</option><option value="tax_filing">Tax filing</option><option value="other">Other statutory filing</option></select></div>
+<div class="field"><label for="newFilingAuthority">Authority / filing source</label><input id="newFilingAuthority" maxlength="180" placeholder="Confirm the actual authority"></div>
+<div class="field"><label for="newFilingDueDate">Confirmed due date</label><input id="newFilingDueDate" type="date"></div>
+<div class="field"><label for="newFilingPeriodStart">Reporting period start (optional)</label><input id="newFilingPeriodStart" type="date"></div>
+<div class="field"><label for="newFilingPeriodEnd">Reporting period end (optional)</label><input id="newFilingPeriodEnd" type="date"></div>
+<div class="field"><label for="newFilingObligation">Linked compliance obligation UUID (optional)</label><input id="newFilingObligation" placeholder="Verified existing obligation UUID"></div>
+<div class="field"><label for="newFilingOwner">Responsible administrator UUID (optional)</label><input id="newFilingOwner" placeholder="Verified auth user UUID"></div>
+</div>
+<div class="field"><label for="newFilingNotes">Preparation notes</label><textarea id="newFilingNotes" rows="2" maxlength="3000"></textarea></div>
+<div class="actions"><button id="createStatutoryFiling" type="button">Create internal filing record</button></div>
+<div id="createStatutoryFilingStatus" class="status" role="status">No filing record created.</div>
+</div>
 <div class="annual-evidence-section" id="submissionEvidencePanel">
 <h3>Actual submission evidence register</h3>
 <p class="muted">Use only after the filing has actually been submitted outside FrostTech. Recording requires the official reference, actual date, submission channel and a document-vault evidence UUID. This action does not contact CAC or any tax authority.</p>
@@ -461,7 +477,28 @@ async function recordOfficialStatutoryAcceptance(){
  }catch(e){status.textContent="Acceptance not recorded: "+(e.message||"Database validation failed.");}
  finally{btn.disabled=false;}
 }
-async function recordActualStatutorySubmission(){
+async async function createStatutoryFiling(){
+ const status=field("createStatutoryFilingStatus"),button=field("createStatutoryFiling");
+ const authority=val("newFilingAuthority"),due=val("newFilingDueDate");
+ if(authority.length<3||!due){status.textContent="Enter the verified authority and confirmed due date.";return;}
+ const args={
+  p_filing_type:val("newFilingType"),p_authority_name:authority,p_due_date:due,
+  p_reporting_period_start:val("newFilingPeriodStart")||null,
+  p_reporting_period_end:val("newFilingPeriodEnd")||null,
+  p_obligation_id:val("newFilingObligation")||null,
+  p_responsible_user_id:val("newFilingOwner")||null,
+  p_notes:val("newFilingNotes")||null
+ };
+ button.disabled=true;status.textContent="Creating an internal statutory filing record…";
+ try{
+  const {data,error}=await db.rpc("ft_create_corporate_statutory_filing",args);
+  if(error)throw error;
+  await load();filingSelect.value=data;await selectFiling();
+  status.textContent="Internal filing record created. No filing or payment was made.";
+ }catch(e){status.textContent="Record not created: "+(e.message||"The database rejected the request.");}
+ finally{button.disabled=false;}
+}
+function recordActualStatutorySubmission(){
  const filingId=filingSelect.value,status=field("actualSubmissionStatus"),btn=field("recordActualSubmission");
  const selected=rows.find(x=>x.record_type==="statutory_filing"&&x.record_id===filingId);
  if(!selected){status.textContent="Select a statutory filing first.";return;}
@@ -1136,6 +1173,7 @@ field("approveAnnualReview").addEventListener("click",approveAnnualReview);
 field("createAnnualReview").addEventListener("click",()=>setTimeout(loadAnnualBoardApprovalOptions,0));
 field("printAnnualPack").addEventListener("click",()=>{if(!field("annualReviewSelect").value){field("annualPackStatus").textContent="Select an annual pack before printing.";return;}document.body.classList.add("annual-print-mode");window.addEventListener("afterprint",()=>document.body.classList.remove("annual-print-mode"),{once:true});window.print();});
 filingForm.addEventListener("submit",saveFiling);
+field("createStatutoryFiling").addEventListener("click",createStatutoryFiling);
 field("recordActualSubmission").addEventListener("click",recordActualStatutorySubmission);
 field("recordOfficialAcceptance").addEventListener("click",recordOfficialStatutoryAcceptance);
 field("saveComplianceLinks").addEventListener("click",saveComplianceLinks);
