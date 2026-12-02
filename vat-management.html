@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VAT Management | FrostTech</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6fa;color:#172b4d;font:15px Arial,sans-serif}header{background:#123f78;color:#fff;padding:22px max(16px,calc((100% - 1120px)/2))}header h1{margin:0 0 6px;font-size:24px}header p{margin:6px 0}a{color:#1558a6}header a{color:#fff}main{max-width:1120px;margin:20px auto;padding:0 14px}.card{background:#fff;border:1px solid #dce4ee;border-radius:12px;padding:18px;margin:14px 0;box-shadow:0 2px 8px #102b4d0a}.card h2{margin:0 0 10px;font-size:19px}.muted{color:#617187;line-height:1.55}.message{padding:11px 13px;border-radius:8px;background:#edf3f8;color:#29415f}.success{background:#e9f7ef;color:#17623a}.error{background:#fff0f0;color:#9b2424}.warning{background:#fff6e5;color:#795000;border:1px solid #f0d69a}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:10px}.metric{background:#f7f9fc;border:1px solid #e0e7ef;border-radius:9px;padding:13px}.metric strong{display:block;font-size:23px;margin-top:5px}.tablewrap{overflow-x:auto}table{width:100%;border-collapse:collapse;min-width:620px}th,td{text-align:left;padding:10px;border-bottom:1px solid #e4eaf1;font-size:13px}th{background:#f5f8fb}.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}.tile{display:block;padding:16px;background:#f7f9fc;border:1px solid #dce4ee;border-radius:9px;text-decoration:none;font-weight:bold;color:#164c88}.pill{display:inline-block;padding:4px 9px;border-radius:20px;background:#edf3f8;font-size:12px}.hidden{display:none!important}footer{max-width:1120px;margin:20px auto;padding:0 14px 28px;color:#66758a;font-size:12px}@media(max-width:600px){header h1{font-size:20px}.card{padding:14px}}
+</style>
+</head>
+<body>
+<header><h1>FrostTech HVAC and Refrigeration</h1><p>Super Administrator · VAT Management</p><p><a href="tax-administration.html">← Return to Tax Administration</a></p></header>
+<main>
+<section class="card"><h2>Administrator Access</h2><p id="access" class="message">Verifying Super Administrator session…</p><p id="identity" class="muted"></p><button id="refresh" type="button">Refresh VAT Overview</button></section>
+<section id="workspace" class="hidden">
+<section class="card"><h2>VAT Control Status</h2><div id="status" class="message">Loading VAT settings…</div><p class="muted">This workspace is an oversight register. It does not activate VAT, change tax rates, create assessments, initiate payments, record remittances or file returns.</p><div class="grid" id="metrics"></div></section>
+<section class="card"><h2>Activation Safeguard</h2><div class="message warning"><strong>VAT activation is currently unavailable.</strong><br>Production payment and receipt workflows still assume VAT is disabled. Existing receipt-generation paths deliberately defer receipt issuance if VAT is enabled, and payment records currently store VAT as disabled. Enabling VAT before those workflows are updated could interrupt receipt processing. Keep VAT disabled until a separately approved integration and end-to-end test is completed.</div><p class="muted">No VAT setting is writable from this page. Existing effective-dated VAT rules remain managed in Tax Rate Configuration.</p></section>
+<section class="card"><h2>Configured VAT Rules</h2><p class="muted">Rules are displayed exactly as configured. No rate or product classification is assumed.</p><div id="rules"></div></section>
+<section class="card"><h2>VAT Assessment Register</h2><p class="muted">Existing VAT assessments, separated into output VAT (outbound) and input VAT (inbound).</p><div class="grid" id="assessmentTotals"></div><div id="assessments"></div></section>
+<section class="card"><h2>VAT Remittance Register</h2><p class="muted">Existing remittance evidence only. Recording evidence does not initiate a payment.</p><div id="remittances"></div></section>
+<section class="card"><h2>Statutory Reference and Transition</h2><p>The Nigeria Tax Act 2025, section 147, provides a standard VAT rate of 7.5% on taxable supplies, subject to statutory exemptions and zero-rated supplies. This is a legal reference, not a configured FrostTech rate.</p><p>The Federal Ministry of Finance announced the VAT (Modification) Order, 2026 on 30 November 2026, with an announced effective date of 1 January 2027. It expands VAT reliefs. The full gazetted schedule and Nigeria Revenue Service implementation guidance must be checked before classifying FrostTech products or services or applying 2027 treatment.</p><p><a href="https://nass.gov.ng/documents/download/11249" target="_blank" rel="noopener">Nigeria Tax Act 2025 (National Assembly)</a> · <a href="https://www.finance.gov.ng/post?slug=FEDERAL+GOVERNMENT+APPROVES" target="_blank" rel="noopener">Federal Ministry of Finance announcement</a></p><p class="muted">Do not backdate future reliefs or apply them to earlier transactions.</p></section>
+<section class="card"><h2>Existing Secured Workspaces</h2><div class="tiles"><a class="tile" href="tax-rate-configuration.html">Tax Rate Configuration</a><a class="tile" href="tax-assessment-records.html">Tax Assessment Records</a><a class="tile" href="finance-tax-admin.html">Finance Tax Administration</a><a class="tile" href="withholding-tax-management.html">Withholding Tax Management</a></div></section>
+</section>
+</main>
+<footer>FrostTech HVAC and Refrigeration · Super Administrator VAT oversight · No tax or payment records are changed by this page.</footer>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+"use strict";
+const db=window.supabase.createClient("https://nftxptjpgidcsgtaltjn.supabase.co","sb_publishable_9b9QzhXqSJflCKDUc2sQnA_p4f0pblV");
+const $=id=>document.getElementById(id);
+function money(v){return "₦"+Number(v||0).toLocaleString("en-NG",{minimumFractionDigits:2,maximumFractionDigits:2})}
+function msg(id,t,c=""){const e=$(id);e.textContent=t;e.className="message "+c}
+function metric(label,value){const d=document.createElement("div");d.className="metric";const l=document.createElement("span");l.className="muted";l.textContent=label;const v=document.createElement("strong");v.textContent=value;d.append(l,v);return d}
+function table(root,heads,rows){root.replaceChildren();if(!rows.length){const p=document.createElement("p");p.className="muted";p.textContent="No records available.";root.append(p);return}const wrap=document.createElement("div");wrap.className="tablewrap";const t=document.createElement("table"),h=document.createElement("thead"),hr=document.createElement("tr");heads.forEach(x=>{const th=document.createElement("th");th.textContent=x;hr.append(th)});h.append(hr);t.append(h);const b=document.createElement("tbody");rows.forEach(row=>{const tr=document.createElement("tr");row.forEach(x=>{const td=document.createElement("td");td.textContent=x??"—";tr.append(td)});b.append(tr)});t.append(b);wrap.append(t);root.append(wrap)}
+async function load(){
+ const {data:{user},error:authError}=await db.auth.getUser();if(authError)throw authError;if(!user)throw new Error("Sign in through the Super Administrator entry first.");
+ const {data:role,error:roleError}=await db.rpc("admin_get_my_role");if(roleError)throw roleError;if(role!=="super_admin")throw new Error("VAT Management is restricted to the Super Administrator.");
+ $("identity").textContent=(user.email||"Administrator")+" · Super Administrator";
+ const {data:overview,error:overviewError}=await db.rpc("frosttech_super_admin_get_tax_administration_overview");if(overviewError)throw overviewError;if(!overview||overview.success!==true||overview.read_only!==true)throw new Error("VAT overview could not be verified.");
+ const [rules,assessments,remittances]=await Promise.all([
+  db.from("frosttech_tax_rules").select("id,tax_type,direction,transaction_category,tax_classification,rate,calculation_basis,vat_mode,legal_reference,effective_from,effective_until,is_active").eq("tax_type","VAT").order("effective_from",{ascending:false}),
+  db.from("frosttech_tax_assessments").select("id,transaction_type,transaction_id,direction,taxable_base,applied_rate,tax_amount,gross_amount,net_amount,assessment_status,assessed_at").eq("tax_type","VAT").order("assessed_at",{ascending:false}).limit(500),
+  db.from("frosttech_tax_remittances").select("amount,remittance_reference,remittance_date,status,created_at").eq("tax_type","VAT").order("created_at",{ascending:false}).limit(500)
+ ]);
+ for(const r of [rules,assessments,remittances])if(r.error)throw r.error;
+ const v=overview.vat_settings||{};
+ $("status").textContent="VAT "+(v.vat_enabled?"Enabled":"Disabled")+" · Mode: "+(v.vat_mode||"not_configured")+" · Configured setting rate: "+(v.vat_rate==null?"Not configured":v.vat_rate+"%")+" · Effective date: "+(v.effective_at?new Date(v.effective_at).toLocaleString():"Not set");
+ const m=$("metrics");m.replaceChildren();
+ [["VAT rules",rules.data.length],["Active VAT rules",rules.data.filter(x=>x.is_active).length],["VAT assessments",assessments.data.length],["VAT remittances",remittances.data.length],["Remitted VAT total",money(remittances.data.reduce((n,x)=>n+Number(x.amount||0),0))]].forEach(([a,b])=>m.append(metric(a,String(b))));
+ table($("rules"),["Direction","Category","Classification","Rate","Calculation / Mode","Effective from","Effective until","Status"],rules.data.map(r=>[r.direction,r.transaction_category,r.tax_classification,r.rate+"%",r.calculation_basis+(r.vat_mode?" / "+r.vat_mode:""),new Date(r.effective_from).toLocaleDateString(),r.effective_until?new Date(r.effective_until).toLocaleDateString():"—",r.is_active?"Active":"Inactive"]));
+ const out=assessments.data.filter(x=>x.direction==="outbound"),input=assessments.data.filter(x=>x.direction==="inbound");
+ const totals=$("assessmentTotals");totals.replaceChildren();
+ [["Output VAT assessments",out.length],["Output VAT assessed",money(out.reduce((n,x)=>n+Number(x.tax_amount||0),0))],["Input VAT assessments",input.length],["Input VAT assessed",money(input.reduce((n,x)=>n+Number(x.tax_amount||0),0))],["Net assessed VAT",money(out.reduce((n,x)=>n+Number(x.tax_amount||0),0)-input.reduce((n,x)=>n+Number(x.tax_amount||0),0))]].forEach(([a,b])=>totals.append(metric(a,String(b))));
+ table($("assessments"),["Date","Source","Direction","Taxable base","Rate","VAT amount","Status"],assessments.data.map(x=>[new Date(x.assessed_at).toLocaleString(),x.transaction_type+" · "+x.transaction_id,x.direction,money(x.taxable_base),x.applied_rate+"%",money(x.tax_amount),x.assessment_status]));
+ table($("remittances"),["Date","Amount","Reference","Status"],remittances.data.map(x=>[x.remittance_date||new Date(x.created_at).toLocaleDateString(),money(x.amount),x.remittance_reference||"—",x.status]));
+ $("workspace").classList.remove("hidden");msg("access","Super Administrator access verified. VAT oversight data loaded.","success");
+}
+async function refresh(){const b=$("refresh");b.disabled=true;try{await load()}catch(e){$("workspace").classList.add("hidden");msg("access",e.message||"Unable to load VAT Management.","error")}finally{b.disabled=false}}
+$("refresh").onclick=refresh;refresh();
+</script>
+</body></html>
