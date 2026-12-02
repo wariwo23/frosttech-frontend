@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tax Payment Registers | FrostTech</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6fa;color:#172333;font:15px Arial,sans-serif}header{background:#063b70;color:#fff;padding:18px}main{max-width:1180px;margin:auto;padding:16px}.card{background:#fff;border:1px solid #dce3eb;border-radius:10px;padding:16px;margin:14px 0}.muted{color:#607284;font-size:13px}.message{padding:11px;border-radius:6px;background:#e8f3ff;color:#06477c;overflow-wrap:anywhere}.error{background:#ffebee;color:#a11919}.success{background:#e7f6ec;color:#176534}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}.metric{background:#f4f7fa;border:1px solid #e2e8ef;border-radius:8px;padding:14px}.metric strong{display:block;font-size:23px;margin-top:8px}.tablewrap{overflow:auto}table{border-collapse:collapse;width:100%;min-width:760px;font-size:13px}th,td{padding:9px;border:1px solid #dce3eb;text-align:left;vertical-align:top;overflow-wrap:anywhere}th{background:#edf3f8}.notice{border-left:4px solid #b7791f;background:#fff8e8;padding:12px;margin:12px 0}.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.tile{display:block;text-align:center;background:#f7f9fc;border:1px solid #dce3eb;border-radius:8px;padding:13px;color:#063b70;text-decoration:none;font-weight:bold}.tile:active{background:#eaf2fa}a{color:#075b9b}@media(max-width:480px){.tiles{grid-template-columns:1fr}}
+</style></head><body>
+<header><h1>FrostTech HVAC and Refrigeration</h1><p>Super Administrator · Tax Payment Registers</p><p><a href="tax-administration.html" style="color:#fff">← Return to Tax Administration</a></p></header>
+<main>
+<section class="card"><h2>Administrator Access</h2><p id="access" class="message">Checking authenticated Super Administrator session…</p><p id="identity" class="muted"></p><button id="refresh">Refresh Tax Payment Registers</button></section>
+<section id="workspace" hidden>
+<section class="card"><h2>Tax Payment Overview</h2><p class="muted">Read-only consolidation of existing tax payment and remittance source registers. Amounts in separate registers may describe the same underlying obligation; do not add them together.</p><div id="metrics" class="grid"></div><p id="generated" class="muted"></p></section>
+<section class="card"><h2>Tax Remittance Register</h2><p class="muted">Records of tax remittances and their evidence. A record marked “recorded” is not, by itself, proof that a tax authority has confirmed receipt.</p><div id="remittances"></div></section>
+<section class="card"><h2>Tax Payment Authorisations</h2><p class="muted">Existing authorisation records from the legacy tax-payment authorisation register. This page does not create, approve, schedule or execute payment requests.</p><div id="authorisations"></div></section>
+<section class="card"><h2>Bookkeeping Tax Payment Register</h2><p class="muted">Tax obligations, assessed amounts, payment status, amounts recorded as paid and supporting references from the bookkeeping compliance register.</p><div id="compliance"></div></section>
+<section class="card"><h2>Tax Payment Reconciliations</h2><p class="muted">Comparison of assessed tax, remitted tax and ledger balances. A variance must be reviewed; it is not automatically corrected here.</p><div id="reconciliations"></div></section>
+<section class="card"><h2>Register Boundaries and Controls</h2><div class="notice"><strong>Important:</strong> These registers are separate records and may refer to the same tax obligation. Use source IDs, payment references, journal links and evidence to avoid duplicate counting. This workspace is read-only and does not initiate a bank transfer, pay a tax authority, post a journal, change a tax assessment or file a return.</div><p>The separate Treasury Payment Register handles general and statutory payment requests. General payment requests without a tax or statutory-filing source are not classified as tax payments here. Statutory filing fees are handled through the statutory filing and Treasury workspaces, not counted as tax remittances.</p><p>VAT remains subject to its separate activation safeguard. No VAT setting or tax rate is changed here.</p><div class="tiles"><a class="tile" href="finance-tax-admin.html">Open Existing Tax Remittance &amp; Certificate Workspace</a><a class="tile" href="tax-assessment-records.html">Tax Assessment Records</a><a class="tile" href="withholding-tax-management.html">Withholding Tax Management</a><a class="tile" href="vat-management.html">VAT Management</a></div></section>
+</section>
+<p id="pageMsg" class="message" role="status">Waiting for administrator access.</p>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script>
+"use strict";
+const db=window.supabase.createClient("https://nftxptjpgidcsgtaltjn.supabase.co","sb_publishable_9b9QzhXqSJflCKDUc2sQnA_p4f0pblV");
+const $=id=>document.getElementById(id);
+function message(t,kind){$("access").textContent=t;$("access").className="message "+(kind||"");$("pageMsg").textContent=t;$("pageMsg").className="message "+(kind||"");}
+function money(v){return v==null?"—":"₦"+Number(v).toLocaleString("en-NG",{minimumFractionDigits:2,maximumFractionDigits:2});}
+function date(v){return v?new Date(v).toLocaleDateString("en-NG"):"—";}
+function stamp(v){return v?new Date(v).toLocaleString("en-NG"):"—";}
+function metric(label,value,format){const box=document.createElement("div");box.className="metric";const title=document.createElement("span");title.textContent=label;const number=document.createElement("strong");number.textContent=format?format(value):Number(value||0).toLocaleString("en-NG");box.append(title,number);return box;}
+function renderTable(id,heads,rows){const root=$(id);root.replaceChildren();if(!rows.length){const p=document.createElement("p");p.className="muted";p.textContent="No records available.";root.append(p);return;}const wrap=document.createElement("div");wrap.className="tablewrap";const table=document.createElement("table"),thead=document.createElement("thead"),hr=document.createElement("tr");heads.forEach(x=>{const th=document.createElement("th");th.textContent=x;hr.append(th);});thead.append(hr);table.append(thead);const body=document.createElement("tbody");rows.forEach(row=>{const tr=document.createElement("tr");row.forEach(value=>{const td=document.createElement("td");td.textContent=value==null||value===""?"—":String(value);tr.append(td);});body.append(tr);});table.append(body);wrap.append(table);root.append(wrap);}
+async function load(){
+ try{
+  const {data:{user},error:userError}=await db.auth.getUser();if(userError)throw userError;if(!user)throw new Error("Sign in through the Super Administrator entry first.");
+  const {data:role,error:roleError}=await db.rpc("admin_get_my_role");if(roleError)throw roleError;if(role!=="super_admin")throw new Error("This Tax Payment Registers workspace is reserved for the Super Administrator.");
+  $("identity").textContent=user.email+" · Super Administrator";
+  const results=await Promise.all([
+   db.from("frosttech_tax_remittances").select("id,tax_assessment_id,supplier_settlement_id,tax_type,amount,remittance_reference,remittance_date,status,evidence_path,recorded_by,confirmed_by,created_at").order("created_at",{ascending:false}),
+   db.from("ft_tax_payment_authorisations").select("id,payment_ref,return_period_id,tax_assessment_id,tax_type,tax_authority,amount,currency_code,due_date,payment_status,requested_by,approved_by,approved_at,payment_reference,remittance_id,journal_id,evidence_document_id,created_at").order("created_at",{ascending:false}),
+   db.from("ft_bookkeeping_tax_compliance_register").select("id,obligation_type,tax_authority,tax_period_start,tax_period_end,filing_due_date,assessed_amount,amount_paid,balance_due,filing_status,payment_status,filing_reference,payment_reference,evidence_document_id,created_at").order("created_at",{ascending:false}),
+   db.from("ft_tax_reconciliations").select("id,reconciliation_ref,tax_type,tax_period_start,tax_period_end,assessed_amount,remitted_amount,ledger_amount,variance_amount,reconciliation_status,tax_assessment_id,journal_id,evidence_document_id,reviewed_by,reviewed_at,created_at").order("created_at",{ascending:false})
+  ]);
+  for(const result of results)if(result.error)throw result.error;
+  const remits=results[0].data||[],auths=results[1].data||[],compliance=results[2].data||[],recons=results[3].data||[];
+  const confirmed=remits.filter(x=>x.status==="confirmed").reduce((sum,x)=>sum+Number(x.amount||0),0);
+  const metrics=$("metrics");metrics.replaceChildren();
+  [metric("Tax Remittance Records",remits.length),metric("Confirmed Remittances",remits.filter(x=>x.status==="confirmed").length),metric("Confirmed Remittance Total",confirmed,money),metric("Tax Payment Authorisations",auths.length),metric("Bookkeeping Tax Entries",compliance.length),metric("Tax Reconciliations",recons.length)].forEach(x=>metrics.append(x));
+  renderTable("remittances",["Tax Type","Amount","Remittance Date","Status","Reference","Assessment / Settlement Source","Evidence Path","Recorded"],remits.map(x=>[x.tax_type,money(x.amount),date(x.remittance_date),x.status,x.remittance_reference,x.tax_assessment_id||x.supplier_settlement_id,x.evidence_path,stamp(x.created_at)]));
+  renderTable("authorisations",["Payment Ref","Tax Type","Authority","Amount","Due Date","Status","Payment Reference","Remittance ID","Journal ID","Created"],auths.map(x=>[x.payment_ref,x.tax_type,x.tax_authority,money(x.amount),date(x.due_date),x.payment_status,x.payment_reference,x.remittance_id,x.journal_id,stamp(x.created_at)]));
+  renderTable("compliance",["Obligation","Authority","Tax Period","Assessed","Amount Paid","Balance Due","Payment Status","Payment Reference","Filing Status","Evidence ID"],compliance.map(x=>[x.obligation_type,x.tax_authority,(date(x.tax_period_start)+" – "+date(x.tax_period_end)),money(x.assessed_amount),money(x.amount_paid),money(x.balance_due),x.payment_status,x.payment_reference,x.filing_status,x.evidence_document_id]));
+  renderTable("reconciliations",["Reference","Tax Type","Tax Period","Assessed","Remitted","Ledger","Variance","Status","Assessment ID","Journal ID","Reviewed"],recons.map(x=>[x.reconciliation_ref,x.tax_type,(date(x.tax_period_start)+" – "+date(x.tax_period_end)),money(x.assessed_amount),money(x.remitted_amount),money(x.ledger_amount),money(x.variance_amount),x.reconciliation_status,x.tax_assessment_id,x.journal_id,x.reviewed_at?stamp(x.reviewed_at):"Not reviewed"]));
+  $("generated").textContent="Read-only register refresh: "+new Date().toLocaleString("en-NG")+". No records were changed.";
+  $("workspace").hidden=false;message("Super Administrator access verified. Tax payment registers loaded.","success");
+ }catch(e){$("workspace").hidden=true;message(e.message||"Unable to load tax payment registers.","error");}
+}
+$("refresh").addEventListener("click",load);load();
+</script></body></html>
