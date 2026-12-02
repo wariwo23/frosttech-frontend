@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tax Rate Configuration | FrostTech</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6fa;color:#172333;font:15px Arial,sans-serif}header{background:#063b70;color:#fff;padding:18px}main{max-width:1100px;margin:auto;padding:16px}.card{background:#fff;border:1px solid #dce3eb;border-radius:10px;padding:16px;margin:14px 0}.muted{color:#607284;font-size:13px}.message{padding:11px;border-radius:7px;background:#e8f3ff;color:#06477c;overflow-wrap:anywhere}.error{background:#ffebee;color:#a11919}.success{background:#e7f6ec;color:#176534}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px}label{display:block;font-weight:bold;font-size:13px;margin:9px 0 5px}input,select,textarea{width:100%;padding:10px;border:1px solid #bdc9d5;border-radius:6px;font:inherit;background:#fff}button{background:#0879c9;color:#fff;border:0;border-radius:6px;padding:10px 14px;font-weight:bold;cursor:pointer;margin:4px}button.secondary{background:#536779}button.danger{background:#a72c2c}button:disabled{opacity:.55}.hidden{display:none!important}.tablewrap{overflow:auto}table{border-collapse:collapse;width:100%;min-width:920px;font-size:13px}th,td{padding:9px;border:1px solid #dce3eb;text-align:left;vertical-align:top}th{background:#edf3f8}.pill{display:inline-block;padding:4px 8px;border-radius:20px;background:#edf3f8;font-size:12px}.back{color:#fff}.modal-backdrop{position:fixed;inset:0;background:rgba(5,20,38,.62);display:none;align-items:center;justify-content:center;padding:18px;z-index:9999}.modal-backdrop.open{display:flex}.modal{width:min(100%,460px);background:#fff;border-radius:12px;padding:20px}.modal h2{margin-top:0;color:#063b70}.actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-top:16px}.actions button{margin:0}
+</style></head><body>
+<header><h1>FrostTech HVAC and Refrigeration</h1><p>Super Administrator · Tax Rate Configuration</p><p><a class="back" href="tax-administration.html">← Return to Tax Administration</a></p></header>
+<main>
+<section class="card"><h2>Administrator Access</h2><p id="access" class="message">Verifying Super Administrator session…</p><p id="identity" class="muted"></p><button id="refresh">Refresh Tax Rules</button></section>
+<section id="workspace" class="hidden">
+<section class="card"><h2>Create an Effective-Dated Tax Rule</h2><p class="muted">Only save a rate after confirming its legal authority, calculation basis, transaction category and effective date. Creating a VAT rule does not enable VAT or change the separate VAT settings.</p>
+<div class="grid">
+<div><label for="taxType">Tax type</label><select id="taxType"><option value="WHT">Withholding Tax (WHT)</option><option value="VAT">Value Added Tax (VAT)</option></select></div>
+<div><label for="direction">Direction</label><select id="direction"><option value="outbound">Outbound</option><option value="inbound">Inbound</option><option value="both">Both</option></select></div>
+<div><label for="category">Transaction category</label><input id="category" placeholder="e.g. supplier_settlement" required></div>
+<div><label for="classification">Tax classification</label><input id="classification" placeholder="Exact tax classification" required></div>
+<div><label for="rate">Rate (%)</label><input id="rate" type="number" min="0" max="100" step="0.0001" placeholder="Enter confirmed rate" required></div>
+<div><label for="basis">Calculation basis</label><select id="basis"><option value="taxable_base">Taxable base</option><option value="gross_amount">Gross amount</option><option value="net_amount">Net amount</option></select></div>
+<div id="vatModeWrap"><label for="vatMode">VAT mode</label><select id="vatMode"><option value="exclusive">Exclusive</option><option value="inclusive">Inclusive</option></select></div>
+<div><label for="entity">Entity type</label><select id="entity"><option value="any">Any</option><option value="individual">Individual</option><option value="company">Company</option><option value="partnership">Partnership</option><option value="other">Other</option></select></div>
+<div><label for="residency">Residency</label><select id="residency"><option value="any">Any</option><option value="resident">Resident</option><option value="non_resident">Non-resident</option></select></div>
+<div><label for="effectiveFrom">Effective from</label><input id="effectiveFrom" type="datetime-local" required></div>
+<div><label for="effectiveUntil">Effective until (optional)</label><input id="effectiveUntil" type="datetime-local"></div>
+<div><label for="legalRef">Legal reference</label><input id="legalRef" placeholder="Act, regulation, section or official notice"></div>
+</div><p class="muted">Rates are entered as percentages (for example, 7.5 means 7.5%). No rate is prefilled or assumed.</p><button id="save">Save Tax Rule</button><p id="formMessage" class="message" role="status">No changes have been made.</p></section>
+<section class="card"><h2>Configured Tax Rules</h2><p class="muted">Historical rules remain visible for audit. Retirement records an effective end date and audit reason; it does not delete a rule or rewrite prior assessments.</p><div id="rules"></div></section>
+</section>
+</main>
+<div id="retireModal" class="modal-backdrop" aria-hidden="true"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="retireTitle"><h2 id="retireTitle">Retire Tax Rule</h2><p id="retireSummary" class="muted"></p><label for="retireDate">Effective until</label><input id="retireDate" type="datetime-local"><label for="retireReason">Reason for retirement</label><textarea id="retireReason" rows="3" maxlength="1000" placeholder="Explain why this rule is being retired (minimum 5 characters)"></textarea><div class="actions"><button id="cancelRetire" class="secondary">Cancel</button><button id="confirmRetire" class="danger">Retire Rule</button></div></div></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script>
+"use strict";
+const db=window.supabase.createClient("https://nftxptjpgidcsgtaltjn.supabase.co","sb_publishable_9b9QzhXqSJflCKDUc2sQnA_p4f0pblV");
+const $=id=>document.getElementById(id);let rules=[];let retiring=null;
+function status(id,message,kind=""){const e=$(id);e.textContent=message;e.className="message "+kind;}
+function localIso(v){return v?new Date(v).toLocaleString("en-NG"):"—";}
+function localValue(v){const d=new Date(v);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")+"T"+String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");}
+function cell(tr,value){const td=document.createElement("td");td.textContent=value==null?"—":String(value);tr.append(td);}
+function render(){
+ const root=$("rules");root.replaceChildren();
+ if(!rules.length){const p=document.createElement("p");p.className="muted";p.textContent="No tax rules have been configured. Existing tax settings remain unchanged.";root.append(p);return;}
+ const wrap=document.createElement("div");wrap.className="tablewrap";const t=document.createElement("table");
+ const heads=["Type","Direction","Category","Classification","Rate","Basis / VAT mode","Entity / Residency","Effective from","Effective until","Status","Action"];
+ const thead=document.createElement("thead"),hr=document.createElement("tr");heads.forEach(h=>{const th=document.createElement("th");th.textContent=h;hr.append(th)});thead.append(hr);t.append(thead);
+ const body=document.createElement("tbody");
+ rules.forEach(r=>{const tr=document.createElement("tr");[
+ r.tax_type,r.direction,r.transaction_category,r.tax_classification,Number(r.rate)+"%",
+ r.calculation_basis+(r.vat_mode?" / "+r.vat_mode:""),
+ r.entity_type+" / "+r.residency_status,localIso(r.effective_from),localIso(r.effective_until),r.is_active?"Active":"Retired"
+ ].forEach(v=>cell(tr,v));
+ const td=document.createElement("td");
+ if(r.is_active){const b=document.createElement("button");b.type="button";b.className="danger";b.textContent="Retire";b.onclick=()=>openRetire(r);td.append(b);}else{td.textContent="—";}
+ tr.append(td);body.append(tr);});
+ t.append(body);wrap.append(t);root.append(wrap);
+}
+async function load(){
+ try{const {data,error}=await db.from("frosttech_tax_rules").select("*").order("effective_from",{ascending:false});if(error)throw error;rules=data||[];render();status("access","Super Administrator access verified. Tax rules loaded.","success");}
+ catch(e){status("access",e.message||"Unable to load tax rules.","error");}
+}
+async function verify(){
+ try{const {data:{user},error}=await db.auth.getUser();if(error)throw error;if(!user)throw new Error("Sign in through the Super Administrator entry first.");const {data:role,error:roleError}=await db.rpc("admin_get_my_role");if(roleError)throw roleError;if(role!=="super_admin")throw new Error("Tax Rate Configuration is restricted to the Super Administrator.");$("identity").textContent=(user.email||"Administrator")+" · Super Administrator";$("workspace").classList.remove("hidden");await load();}
+ catch(e){$("workspace").classList.add("hidden");status("access",e.message||"Access verification failed.","error");}
+}
+$("taxType").addEventListener("change",()=>{$("vatModeWrap").classList.toggle("hidden",$("taxType").value!=="VAT");});
+$("save").addEventListener("click",async()=>{
+ const b=$("save");try{
+  if(!$("category").value.trim()||!$("classification").value.trim()||!$("rate").value||!$("effectiveFrom").value)throw new Error("Complete transaction category, tax classification, rate and effective-from date.");
+  const rate=Number($("rate").value);if(!Number.isFinite(rate)||rate<0||rate>100)throw new Error("Rate must be between 0 and 100 percent.");
+  const from=new Date($("effectiveFrom").value),until=$("effectiveUntil").value?new Date($("effectiveUntil").value):null;if(Number.isNaN(from.getTime())||(until&&until<=from))throw new Error("Effective-until must be later than effective-from.");
+  b.disabled=true;const {error}=await db.rpc("frosttech_super_admin_save_tax_rule",{p_tax_type:$("taxType").value,p_direction:$("direction").value,p_transaction_category:$("category").value.trim(),p_tax_classification:$("classification").value.trim(),p_rate:rate,p_calculation_basis:$("basis").value,p_vat_mode:$("taxType").value==="VAT"?$("vatMode").value:null,p_legal_reference:$("legalRef").value.trim(),p_effective_from:from.toISOString(),p_effective_until:until?until.toISOString():null,p_entity_type:$("entity").value,p_residency_status:$("residency").value});
+  if(error)throw error;status("formMessage","Tax rule saved and audit event recorded. Separate VAT enablement settings were not changed.","success");$("rate").value="";$("classification").value="";$("effectiveFrom").value="";$("effectiveUntil").value="";$("legalRef").value="";await load();
+ }catch(e){status("formMessage",e.message||"Tax rule could not be saved.","error");}finally{b.disabled=false;}
+});
+function openRetire(rule){retiring=rule;$("retireSummary").textContent=rule.tax_type+" · "+rule.transaction_category+" · "+rule.tax_classification+" · "+rule.rate+"%";$("retireDate").value=localValue(new Date());$("retireReason").value="";$("retireModal").classList.add("open");$("retireModal").setAttribute("aria-hidden","false");}
+function closeRetire(){$("retireModal").classList.remove("open");$("retireModal").setAttribute("aria-hidden","true");retiring=null;}
+$("cancelRetire").onclick=closeRetire;
+$("confirmRetire").onclick=async()=>{if(!retiring)return;const b=$("confirmRetire");try{const end=new Date($("retireDate").value);if(! $("retireDate").value||end<=new Date(retiring.effective_from))throw new Error("Retirement date must be later than the rule's effective start.");const reason=$("retireReason").value.trim();if(reason.length<5)throw new Error("Provide a retirement reason of at least 5 characters.");b.disabled=true;const {data,error}=await db.rpc("frosttech_super_admin_retire_tax_rule",{p_tax_rule_id:retiring.id,p_effective_until:end.toISOString(),p_reason:reason});if(error)throw error;if(!data||data.success!==true)throw new Error("The retirement result could not be verified.");closeRetire();status("formMessage","Tax rule retired. The historical rule was retained and an audit event recorded.","success");await load();}catch(e){status("formMessage",e.message||"Tax rule could not be retired.","error");}finally{b.disabled=false;}};
+$("refresh").onclick=load;verify();
+</script></body></html>
