@@ -5969,39 +5969,40 @@ button{padding:11px 16px;border:0;border-radius:7px;background:#596579;color:#ff
   const client = window.supabaseClient;
   if (!client || typeof client.rpc !== "function") return;
   let visitId = null, activeKey = null, switching = false;
-  let sessionId = sessionStorage.getItem("ft_admin_usage_session");
-  if (!sessionId) { sessionId = crypto.randomUUID(); sessionStorage.setItem("ft_admin_usage_session", sessionId); }
-  function screenKey() {
-    const raw = (location.hash || "#admin-home").slice(1).toLowerCase();
-    return /^[a-z0-9][a-z0-9._-]{0,79}$/.test(raw) ? raw : "admin-home";
-  }
-  async function closeVisit() {
+  const sessionId = crypto.randomUUID();
+  function closeVisit() {
     if (!visitId) return;
     const id = visitId; visitId = null;
-    try { await client.rpc("admin_screen_usage_close", { p_id: id }); } catch (_) {}
+    client.rpc("admin_screen_usage_close", { p_id: id }).catch(() => {});
   }
-  async function track() {
-    if (switching) return;
+  async function track(next) {
+    next = String(next || "admin-home").toLowerCase();
+    if (!/^[a-z0-9][a-z0-9._-]{0,79}$/.test(next) || switching || next === activeKey) return;
     switching = true;
     try {
-      const next = screenKey();
-      if (next === activeKey) return;
-      await closeVisit();
+      closeVisit();
       activeKey = next;
       const role = await client.rpc("admin_get_my_role");
       if (role.error || role.data !== "super_admin") return;
       const opened = await client.rpc("admin_screen_usage_open", { p_screen_key: next, p_session_id: sessionId });
       if (!opened.error) visitId = opened.data;
     } catch (_) {
-      /* Monitoring failures must never interrupt command-centre use. */
+      /* Monitoring must never interrupt administration. */
     } finally { switching = false; }
   }
-  window.addEventListener("hashchange", track);
-  window.addEventListener("pageshow", track);
-  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") track(); });
-  window.addEventListener("pagehide", () => { if (visitId) { const id = visitId; visitId = null; client.rpc("admin_screen_usage_close", { p_id: id }); } });
-  client.auth.onAuthStateChange((_event, session) => { if (session && session.user) track(); else closeVisit(); });
-  track();
+  window.addEventListener("ft-admin-screen-change", e => track(e.detail?.screen));
+  window.addEventListener("hashchange", () => track(location.hash.slice(1) || "admin-home"));
+  window.addEventListener("popstate", () => track(location.hash.slice(1) || "admin-home"));
+  window.addEventListener("pageshow", () => track(location.hash.slice(1) || "admin-home"));
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") track(location.hash.slice(1) || "admin-home");
+  });
+  window.addEventListener("pagehide", closeVisit);
+  client.auth.onAuthStateChange((_event, session) => {
+    if (!session?.user) closeVisit();
+    else track(location.hash.slice(1) || "admin-home");
+  });
+  track(location.hash.slice(1) || "admin-home");
 })();
 </script>
 </body>
@@ -6453,6 +6454,7 @@ window.renderPayments = function renderPayments(payments) {
       history.pushState({ adminPage: id }, "", "#" + id);
     }
     renderPage(id);
+    window.dispatchEvent(new CustomEvent("ft-admin-screen-change", { detail: { screen: id } }));
     if (id === "employeeManagementPage" && typeof loadEmployeeManagement === "function") loadEmployeeManagement();
   }
 
