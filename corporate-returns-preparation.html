@@ -1137,19 +1137,14 @@ async function load(){
 }
 async function init(){
  try{
-  let sessionResult;
-  let sessionTimer;
-  try{
-   sessionResult=await Promise.race([
-    db.auth.getSession(),
-    new Promise((_,reject)=>{sessionTimer=setTimeout(()=>reject(new Error("The browser did not return the saved administrator session within 12 seconds. Reload the Super Administrator portal, then reopen this page.")),12000);})
-   ]);
-  }finally{if(sessionTimer)clearTimeout(sessionTimer);}
-  const {data:{session},error}=sessionResult;if(error)throw error;
-  if(!session){status.textContent="Sign in through the Super Administrator portal to access this report.";return;}
-  const {data:allowed,error:roleError}=await db.rpc("is_super_admin");
+  status.textContent="Verifying the signed-in administrator…";
+  const {data:{user},error}=await db.auth.getUser();
+  if(error)throw error;
+  if(!user){status.textContent="Sign in through the Super Administrator portal to access this report.";return;}
+  status.textContent="Verifying Super Administrator authority…";
+  const {data:role,error:roleError}=await db.rpc("admin_get_my_role");
   if(roleError)throw roleError;
-  if(allowed!==true){status.textContent="Access denied. Super Administrator authority is required.";await db.auth.signOut();return;}
+  if(role!=="super_admin"){status.textContent="Access denied. Super Administrator authority is required.";return;}
   authCard.hidden=true;reportCard.hidden=false;await load();await Promise.all([loadGovernanceActionRegister(),loadGovernanceDeliveryAudit(),loadYearEndReadiness(),loadYearEndCloseGate(),loadYearEndAdjustments()]);
  }catch(e){status.textContent="Access or report loading failed: "+(e.message||"Please sign in again through the Super Administrator portal.");}
 }
