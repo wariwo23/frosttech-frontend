@@ -147,7 +147,20 @@ main{max-width:1180px;margin:auto;padding:20px 16px 50px}.card{background:#fff;b
 <label for="annualManagementDeclaration">Management declaration</label>
 <textarea id="annualManagementDeclaration" rows="4" maxlength="5000" placeholder="Record the management declaration and any qualifications or outstanding matters…" style="width:100%;padding:11px;border:1px solid var(--line);border-radius:8px"></textarea>
 <div class="actions"><button id="approveAnnualReview" type="button">Approve annual pack</button></div>
-<div class="annual-evidence-section"><h3>Board approval evidence register</h3><p class="muted">Register an already-approved board resolution and its approved minutes against this approved annual review. This does not create or approve a board resolution.</p><label for="annualBoardResolution">Approved board resolution</label><select id="annualBoardResolution" style="width:100%;padding:11px;border:1px solid var(--line);border-radius:8px"><option value="">Load approved resolutions…</option></select><div class="actions"><button id="recordAnnualBoardApproval" type="button">Record verified board approval</button></div><div id="annualBoardApprovalStatus" class="status" role="status"></div></div>
+</div>
+<div class="annual-evidence-section" id="annualBoardApprovalPanel" hidden>
+<h3>Board approval evidence register</h3>
+<p class="muted">Register an already-approved board resolution and its approved minutes against this approved annual review. This does not create or approve a board resolution.</p>
+<label for="annualBoardResolution">Approved board resolution</label>
+<select id="annualBoardResolution" style="width:100%;padding:11px;border:1px solid var(--line);border-radius:8px"><option value="">Load approved resolutions…</option></select>
+<div class="actions"><button id="recordAnnualBoardApproval" type="button">Record verified board approval</button></div>
+<div id="annualBoardApprovalStatus" class="status" role="status"></div>
+</div>
+<div class="annual-evidence-section" id="annualReviewEventHistoryPanel" hidden>
+<h3>Annual review event history</h3>
+<p class="muted">Read-only audit history of snapshot creation and management approval events.</p>
+<div id="annualReviewEventHistoryStatus" class="status" role="status">Select an annual review to load its event history.</div>
+<div id="annualReviewEventHistoryRows" class="table-wrap"></div>
 </div>
 </section>
 
@@ -656,6 +669,20 @@ async function loadAnnualBoardApprovalOptions(){
   else{select.disabled=false;field("recordAnnualBoardApproval").disabled=false;if(!rows.length)status.textContent="No approved board resolutions are currently available.";}
  }catch(e){select.innerHTML='<option value="">Approved resolutions unavailable</option>';status.textContent="Could not load board approval options: "+(e.message||"Access denied.");}
 }
+async function loadAnnualReviewEvents(){
+ const id=field("annualReviewSelect").value,panel=field("annualReviewEventHistoryPanel"),status=field("annualReviewEventHistoryStatus"),host=field("annualReviewEventHistoryRows");
+ if(!id){panel.hidden=true;host.innerHTML="";status.textContent="Select an annual review to load its event history.";return;}
+ panel.hidden=false;status.textContent="Loading annual review audit history…";
+ try{
+  const {data,error}=await db.from("ft_statutory_annual_review_events")
+   .select("id,event_type,actor_user_id,event_snapshot,created_at")
+   .eq("annual_review_id",id).order("created_at",{ascending:false}).limit(100);
+  if(error)throw error;
+  const events=data||[];
+  host.innerHTML=events.length?'<table><thead><tr><th>Recorded</th><th>Event</th><th>Actor user ID</th><th>Event snapshot</th></tr></thead><tbody>'+events.map(e=>'<tr><td>'+esc(date(e.created_at))+'</td><td>'+esc(e.event_type)+'</td><td>'+esc(e.actor_user_id)+'</td><td><details><summary>View details</summary><pre style="white-space:pre-wrap;max-width:420px">'+esc(JSON.stringify(e.event_snapshot||{},null,2))+'</pre></details></td></tr>').join("")+'</tbody></table>':'<p class="muted">No annual review events are recorded for this review.</p>';
+  status.textContent=events.length+" annual review event(s) loaded. Audit history is read-only.";
+ }catch(e){host.innerHTML="";status.textContent="Annual review history could not be loaded: "+(e.message||"Access denied.");}
+}
 async function recordAnnualBoardApproval(){
  const reviewId=field("annualReviewSelect").value,resolutionId=field("annualBoardResolution").value,status=field("annualBoardApprovalStatus"),btn=field("recordAnnualBoardApproval");
  if(!reviewId||!resolutionId){status.textContent="Select an annual review and an approved board resolution.";return;}
@@ -678,7 +705,7 @@ function renderAnnualReview(){
  const id=field("annualReviewSelect").value;
  const r=annualRows().find(x=>x.record_id===id);
  const box=field("annualPackSnapshot"),approval=field("annualApprovalPanel");
- if(!r){box.innerHTML="";approval.hidden=true;return;}
+ if(!r){box.innerHTML="";approval.hidden=true;field("annualBoardApprovalPanel").hidden=true;field("annualReviewEventHistoryPanel").hidden=true;return;}
  const d=r.details||{},s=d.snapshot||{};
  const counts=["filing_count","compliance_obligation_count","compliance_deadline_count","filing_compliance_link_count","board_meeting_count","board_resolution_count","archive_count"];
  const sections=[["filings","Statutory filings","filing_type","status","filing_reference","due_date"],["compliance_obligations","Compliance obligations","obligation_name","compliance_status","obligation_ref","due_date"],["compliance_deadlines","Compliance calendar deadlines","title","status","calendar_ref","due_date"],["filing_compliance_links","Filing-to-obligation links","filing_type","link_status","filing_reference","filing_due_date"],["calendar_change_history","Calendar change history","event_type","actor_user_id","calendar_item_id","event_at"],["calendar_reminder_history","Calendar reminder history","reminder_stage","recipient_user_id","source_reference","created_at"],["board_meetings","Board meetings","meeting_title","meeting_status","meeting_ref","scheduled_at"],["board_resolutions","Board resolutions","resolution_title","resolution_status","resolution_ref","decided_at"],["governance_archive","Governance archive","title","confidentiality","archive_ref","indexed_at"]];
@@ -688,6 +715,7 @@ function renderAnnualReview(){
  box.innerHTML='<div class="grid">'+counts.map(k=>'<div class="metric">'+esc(k.replaceAll("_"," "))+'<strong>'+Number(s[k]||0)+'</strong></div>').join("")+'</div><p><strong>Snapshot created:</strong> '+esc(date(d.snapshot_created_at))+' · <strong>Prepared by:</strong> '+esc(d.prepared_by)+' · <strong>Status:</strong> '+esc(r.record_status)+'</p>'+sectionHtml+accountingHtml+'<details><summary>View complete frozen evidence snapshot</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:420px;overflow:auto">'+esc(JSON.stringify(s,null,2))+'</pre></details>';
  const draft=r.record_status==="draft";
  approval.hidden=!draft;
+ field("annualBoardApprovalPanel").hidden=draft;
  field("annualManagementDeclaration").value=d.management_declaration||"";
  field("approveAnnualReview").disabled=!draft;
  field("annualPackStatus").textContent=draft?"Draft snapshot selected. Review the frozen evidence before entering the management declaration and approving.":("This annual pack is "+r.record_status+". Its snapshot is retained as an approved historical record.");
@@ -704,6 +732,7 @@ async function createAnnualReview(){
   populateAnnualReviews(data);
   field("annualReviewSelect").value=data;
   renderAnnualReview();
+  await loadAnnualReviewEvents();
   field("annualPackStatus").textContent="Annual evidence pack prepared for "+year+". It remains a draft and has not been approved or filed.";
  }catch(e){field("annualPackStatus").textContent="Pack not created: "+(e.message||"The database rejected the request. If a snapshot already exists, select it instead.");}
  finally{btn.disabled=false;btn.textContent="Prepare annual evidence pack";}
@@ -717,6 +746,8 @@ async function approveAnnualReview(){
   const {data,error}=await db.rpc("ft_approve_statutory_annual_review",{p_review_id:id,p_management_declaration:declaration});
   if(error)throw error;
   await load();populateAnnualReviews(id);
+  await loadAnnualBoardApprovalOptions();
+  await loadAnnualReviewEvents();
   field("annualPackStatus").textContent="Annual pack approved. The declaration and approval event have been recorded. No regulatory submission has occurred.";
  }catch(e){field("annualPackStatus").textContent="Approval not completed: "+(e.message||"The database rejected the request.");}
  finally{btn.disabled=false;btn.textContent="Approve annual pack";}
@@ -1253,7 +1284,7 @@ field("calendarSelect").addEventListener("change",async()=>{const logs=await db.
 field("saveCalendarItem").addEventListener("click",saveCalendarItem);
 field("newCalendarItem").addEventListener("click",resetCalendarForm);
 
-field("annualReviewSelect").addEventListener("change",()=>{renderAnnualReview();loadAnnualBoardApprovalOptions();});
+field("annualReviewSelect").addEventListener("change",()=>{renderAnnualReview();loadAnnualBoardApprovalOptions();loadAnnualReviewEvents();});
 field("recordAnnualBoardApproval").addEventListener("click",recordAnnualBoardApproval);
 field("createAnnualReview").addEventListener("click",createAnnualReview);
 field("approveAnnualReview").addEventListener("click",approveAnnualReview);
