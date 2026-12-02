@@ -17,6 +17,7 @@
 <section class="card"><h2>Configured VAT Rules</h2><p class="muted">Rules are displayed exactly as configured. No rate or product classification is assumed.</p><div id="rules"></div></section>
 <section class="card"><h2>VAT Assessment Register</h2><p class="muted">Existing VAT assessments, separated into output VAT (outbound) and input VAT (inbound).</p><div class="grid" id="assessmentTotals"></div><div id="assessments"></div></section>
 <section class="card"><h2>VAT Remittance Register</h2><p class="muted">Existing remittance evidence only. Recording evidence does not initiate a payment.</p><div id="remittances"></div></section>
+<section class="card"><h2>VAT Supporting Certificates</h2><p class="muted">Existing supporting documents recorded in the shared tax certificate register.</p><div id="certificates"></div></section>
 <section class="card"><h2>Statutory Reference and Transition</h2><p>The Nigeria Tax Act 2025, section 147, provides a standard VAT rate of 7.5% on taxable supplies, subject to statutory exemptions and zero-rated supplies. This is a legal reference, not a configured FrostTech rate.</p><p>The Federal Ministry of Finance announced the VAT (Modification) Order, 2026 on 30 November 2026, with an announced effective date of 1 January 2027. It expands VAT reliefs. The full gazetted schedule and Nigeria Revenue Service implementation guidance must be checked before classifying FrostTech products or services or applying 2027 treatment.</p><p><a href="https://nass.gov.ng/documents/download/11249" target="_blank" rel="noopener">Nigeria Tax Act 2025 (National Assembly)</a> · <a href="https://www.finance.gov.ng/post?slug=FEDERAL+GOVERNMENT+APPROVES" target="_blank" rel="noopener">Federal Ministry of Finance announcement</a></p><p class="muted">Do not backdate future reliefs or apply them to earlier transactions.</p></section>
 <section class="card"><h2>Existing Secured Workspaces</h2><div class="tiles"><a class="tile" href="tax-rate-configuration.html">Tax Rate Configuration</a><a class="tile" href="tax-assessment-records.html">Tax Assessment Records</a><a class="tile" href="finance-tax-admin.html">Finance Tax Administration</a><a class="tile" href="withholding-tax-management.html">Withholding Tax Management</a></div></section>
 </section>
@@ -36,22 +37,25 @@ async function load(){
  const {data:role,error:roleError}=await db.rpc("admin_get_my_role");if(roleError)throw roleError;if(role!=="super_admin")throw new Error("VAT Management is restricted to the Super Administrator.");
  $("identity").textContent=(user.email||"Administrator")+" · Super Administrator";
  const {data:overview,error:overviewError}=await db.rpc("frosttech_super_admin_get_tax_administration_overview");if(overviewError)throw overviewError;if(!overview||overview.success!==true||overview.read_only!==true)throw new Error("VAT overview could not be verified.");
- const [rules,assessments,remittances]=await Promise.all([
+ const [rules,assessments,remittances,certificates]=await Promise.all([
   db.from("frosttech_tax_rules").select("id,tax_type,direction,transaction_category,tax_classification,rate,calculation_basis,vat_mode,legal_reference,effective_from,effective_until,is_active").eq("tax_type","VAT").order("effective_from",{ascending:false}),
   db.from("frosttech_tax_assessments").select("id,transaction_type,transaction_id,direction,taxable_base,applied_rate,tax_amount,gross_amount,net_amount,assessment_status,assessed_at").eq("tax_type","VAT").order("assessed_at",{ascending:false}).limit(500),
-  db.from("frosttech_tax_remittances").select("amount,remittance_reference,remittance_date,status,created_at").eq("tax_type","VAT").order("created_at",{ascending:false}).limit(500)
+  db.from("frosttech_tax_remittances").select("amount,remittance_reference,remittance_date,status,created_at").eq("tax_type","VAT").order("created_at",{ascending:false}).limit(500),
+  db.from("frosttech_tax_certificates").select("certificate_type,certificate_reference,document_path,issued_at,created_at").eq("certificate_type","vat_supporting_document").order("created_at",{ascending:false}).limit(500)
  ]);
- for(const r of [rules,assessments,remittances])if(r.error)throw r.error;
+ for(const r of [rules,assessments,remittances,certificates])if(r.error)throw r.error;
  const v=overview.vat_settings||{};
  $("status").textContent="VAT "+(v.vat_enabled?"Enabled":"Disabled")+" · Mode: "+(v.vat_mode||"not_configured")+" · Configured setting rate: "+(v.vat_rate==null?"Not configured":v.vat_rate+"%")+" · Effective date: "+(v.effective_at?new Date(v.effective_at).toLocaleString():"Not set");
  const m=$("metrics");m.replaceChildren();
- [["VAT rules",rules.data.length],["Active VAT rules",rules.data.filter(x=>x.is_active).length],["VAT assessments",assessments.data.length],["VAT remittances",remittances.data.length],["Remitted VAT total",money(remittances.data.reduce((n,x)=>n+Number(x.amount||0),0))]].forEach(([a,b])=>m.append(metric(a,String(b))));
+ [["VAT rules",rules.data.length],["Active VAT rules",rules.data.filter(x=>x.is_active).length],["VAT assessments",assessments.data.length],["VAT remittances",remittances.data.length],["VAT supporting certificates",certificates.data.length],["Remitted VAT total",money(remittances.data.reduce((n,x)=>n+Number(x.amount||0),0))]].forEach(([a,b])=>m.append(metric(a,String(b))));
  table($("rules"),["Direction","Category","Classification","Rate","Calculation / Mode","Effective from","Effective until","Status"],rules.data.map(r=>[r.direction,r.transaction_category,r.tax_classification,r.rate+"%",r.calculation_basis+(r.vat_mode?" / "+r.vat_mode:""),new Date(r.effective_from).toLocaleDateString(),r.effective_until?new Date(r.effective_until).toLocaleDateString():"—",r.is_active?"Active":"Inactive"]));
- const out=assessments.data.filter(x=>x.direction==="outbound"),input=assessments.data.filter(x=>x.direction==="inbound");
+ const validAssessments=assessments.data.filter(x=>x.assessment_status!=="voided");
+ const out=validAssessments.filter(x=>x.direction==="outbound"),input=validAssessments.filter(x=>x.direction==="inbound");
  const totals=$("assessmentTotals");totals.replaceChildren();
  [["Output VAT assessments",out.length],["Output VAT assessed",money(out.reduce((n,x)=>n+Number(x.tax_amount||0),0))],["Input VAT assessments",input.length],["Input VAT assessed",money(input.reduce((n,x)=>n+Number(x.tax_amount||0),0))],["Net assessed VAT",money(out.reduce((n,x)=>n+Number(x.tax_amount||0),0)-input.reduce((n,x)=>n+Number(x.tax_amount||0),0))]].forEach(([a,b])=>totals.append(metric(a,String(b))));
  table($("assessments"),["Date","Source","Direction","Taxable base","Rate","VAT amount","Status"],assessments.data.map(x=>[new Date(x.assessed_at).toLocaleString(),x.transaction_type+" · "+x.transaction_id,x.direction,money(x.taxable_base),x.applied_rate+"%",money(x.tax_amount),x.assessment_status]));
  table($("remittances"),["Date","Amount","Reference","Status"],remittances.data.map(x=>[x.remittance_date||new Date(x.created_at).toLocaleDateString(),money(x.amount),x.remittance_reference||"—",x.status]));
+ table($("certificates"),["Type","Reference","Document path","Issued / recorded"],certificates.data.map(x=>[x.certificate_type,x.certificate_reference||"—",x.document_path,x.issued_at?new Date(x.issued_at).toLocaleString():new Date(x.created_at).toLocaleString()]));
  $("workspace").classList.remove("hidden");msg("access","Super Administrator access verified. VAT oversight data loaded.","success");
 }
 async function refresh(){const b=$("refresh");b.disabled=true;try{await load()}catch(e){$("workspace").classList.add("hidden");msg("access",e.message||"Unable to load VAT Management.","error")}finally{b.disabled=false}}
