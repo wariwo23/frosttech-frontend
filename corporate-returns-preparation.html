@@ -306,6 +306,18 @@ main{max-width:1180px;margin:auto;padding:20px 16px 50px}.card{background:#fff;b
 </div></main>
 <script>
 (function(){
+const startupStatus=document.getElementById("status");
+window.addEventListener("error",event=>{
+ if(startupStatus)startupStatus.textContent="Page startup error: "+(event.message||"A script failed before administrator verification.");
+});
+window.addEventListener("unhandledrejection",event=>{
+ if(startupStatus)startupStatus.textContent="Page startup error: "+(event.reason?.message||String(event.reason||"An asynchronous operation failed."));
+});
+if(!window.supabase||typeof window.supabase.createClient!=="function"){
+ if(startupStatus)startupStatus.textContent="Supabase library did not load. Check your internet connection and reload this page.";
+ return;
+}
+if(startupStatus)startupStatus.textContent="Supabase library loaded. Checking your administrator session…";
 const SUPABASE_URL="https://nftxptjpgidcsgtaltjn.supabase.co";
 const KEY="sb_publishable_9b9QzhXqSJflCKDUc2sQnA_p4f0pblV";
 const db=window.supabase.createClient(SUPABASE_URL,KEY);
@@ -1092,7 +1104,15 @@ async function load(){
 }
 async function init(){
  try{
-  const {data:{session},error}=await db.auth.getSession();if(error)throw error;
+  let sessionResult;
+  let sessionTimer;
+  try{
+   sessionResult=await Promise.race([
+    db.auth.getSession(),
+    new Promise((_,reject)=>{sessionTimer=setTimeout(()=>reject(new Error("The browser did not return the saved administrator session within 12 seconds. Reload the Super Administrator portal, then reopen this page.")),12000);})
+   ]);
+  }finally{if(sessionTimer)clearTimeout(sessionTimer);}
+  const {data:{session},error}=sessionResult;if(error)throw error;
   if(!session){status.textContent="Sign in through the Super Administrator portal to access this report.";return;}
   const {data:allowed,error:roleError}=await db.rpc("is_super_admin");
   if(roleError)throw roleError;
