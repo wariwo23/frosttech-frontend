@@ -1005,8 +1005,8 @@ function periodCloseBlockerRows(item){
   ["bank_reconciliation_differences","Bank reconciliation differences"],
   ["unapproved_or_invalid_adjustments","Unapproved or invalid period adjustments"],
   ["expenses_missing_posted_journal","Expenses without posted journals"],
-  ["shareholder_loans_missing_posted_journal","Shareholder loans without posted journals"],
-  ["open_close_checklist_items","Incomplete close checklist items"],
+  ["shareholder_loans_missing_posted_journal","Shareholder loans missing posted journals"],
+  ["open_close_checklist_items","Incomplete period-end checklist items"],
   ["tax_items_missing_filing_or_evidence","Tax items missing filing or evidence"]
  ];
  const rows=labels.map(([key,label])=>[label,Number(item[key]||0)]).filter(row=>row[1]>0);
@@ -1021,20 +1021,26 @@ function renderPeriodCloseReadiness(){
  if(activeRole!=="super_admin"){root.textContent="Period closure readiness is restricted to the Super Administrator.";if(button)button.disabled=true;return;}
  if(!period){root.textContent="No accounting period is available for review.";if(button)button.disabled=true;return;}
  if(!item){root.textContent="Readiness data is not available. Use Refresh Bookkeeping to retry.";if(button)button.disabled=true;return;}
- const blockers=periodCloseBlockerRows(item);
+ const blockers=periodCloseBlockerRows(item),periodEnded=item.period_end_passed===true;
  root.replaceChildren();
- const summary=el("p","message",item.close_gate_passed?"All recorded close requirements have passed.":"Closure is blocked. Resolve the requirements listed below before attempting closure.");
- summary.className=item.close_gate_passed?"message success":"message error";root.append(summary);
+ let message;
+ if(!periodEnded) message="This accounting period has not ended. Year-end review and closure are not yet due; checklist items remain open for normal bookkeeping.";
+ else if(item.close_gate_passed) message="All recorded close requirements have passed. Super Administrator closure is available.";
+ else message="Year-end review is now due. Resolve the outstanding requirements listed below before attempting closure.";
+ const summary=el("p","message",message);
+ summary.className=item.close_gate_passed?"message success":periodEnded?"message error":"message";
+ root.append(summary);
  const metrics=el("div","grid");
- [["Period",item.period_name],["Status",String(item.period_status||"").toUpperCase()],["Outstanding blocker categories",String(blockers.length)],["Close gate",item.close_gate_passed?"PASSED":"BLOCKED"]].forEach(([label,value])=>{const m=el("div","metric");m.append(el("span","muted",label),el("strong","",value));metrics.append(m);});
+ [["Period",item.period_name],["Period end",String(item.end_date||"Not recorded")],["Status",String(item.period_status||"").toUpperCase()],["Outstanding blocker categories",String(blockers.length)],["Close gate",!periodEnded?"NOT YET DUE":item.close_gate_passed?"PASSED":"BLOCKED"]].forEach(([label,value])=>{const m=el("div","metric");m.append(el("span","muted",label),el("strong","",value));metrics.append(m);});
  root.append(metrics);
- if(blockers.length){const blockerTable=el("div");renderTable(blockerTable,["Outstanding requirement","Count"],blockers,"No outstanding requirements.");root.append(blockerTable);}
+ if(periodEnded&&blockers.length){const blockerTable=el("div");renderTable(blockerTable,["Outstanding requirement","Count"],blockers,"No outstanding requirements.");root.append(blockerTable);}
+ else if(!periodEnded)root.append(el("p","muted","No year-end blocker assessment is presented before the accounting period ends. Existing transactions and reconciliation workspaces remain available for routine processing."));
  else root.append(el("p","success","No outstanding close requirements were returned."));
- if(button)button.disabled=period.status!=="open"||!item.close_gate_passed;
+ if(button)button.disabled=period.status!=="open"||!periodEnded||!item.close_gate_passed;
 }
 async function loadPeriodCloseReadiness(){
  const root=$("periodCloseReadiness");if(activeRole!=="super_admin"){renderPeriodCloseReadiness();return;}
- if(root){root.textContent="Checking year-end close requirements…";root.className="message";}
+ if(root){root.textContent="Checking accounting-period status…";root.className="message";}
  try{
   const {data,error}=await db.rpc("ft_get_year_end_close_gate");if(error)throw error;
   periodCloseReadinessCache=Array.isArray(data)?data:[];
