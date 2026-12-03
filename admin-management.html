@@ -83,10 +83,15 @@ const detailLabels={
 function humanize(value){
  return String(value||"").replace(/_/g," ").replace(/\b\w/g,c=>c.toUpperCase());
 }
-function safeReference(value){
+function safeReference(value,details={}){
  if(!value)return "Not applicable";
- const raw=String(value);
- return "Account reference ending "+raw.slice(-6);
+ const role=details.new_role||details.old_role||details.role;
+ if(role==="super_admin")return "Super Administrator account";
+ if(role==="supplier")return "Supplier account";
+ if(role==="finance_admin")return "Finance administrator account";
+ if(role==="operations_admin")return "Operations administrator account";
+ if(role==="advertisers_admin")return "Advertising administrator account";
+ return "Administrator account";
 }
 function activitySummary(action,details){
  switch(action){
@@ -110,6 +115,7 @@ function displayDetailValue(key,value){
  if(key==="new_is_active"||key==="old_is_active")return value===true?"Active":value===false?"Inactive":String(value);
  if(key==="new_role"||key==="old_role"||key==="role")return humanize(value);
  if(key==="source")return humanize(value);
+ if(key==="customer_email"||key.endsWith("_email"))return null;
  if(key.endsWith("_id")||key==="id")return null;
  if(value===null||value===undefined||typeof value==="object")return null;
  return String(value);
@@ -135,9 +141,9 @@ async function loadActivityLog(){
    card.append(element("p",activitySummary(action,details),"muted"));
    const meta=element("div","","activity-meta");
    meta.append(addMeta(meta,"Date and time",entry.created_at?new Date(entry.created_at).toLocaleString():"Not available"));
-   const actor=entry.actor_user_id&&currentUser?.id===entry.actor_user_id?(currentUser.email||"Signed-in Super Administrator"):safeReference(entry.actor_user_id);
+   const actor=entry.actor_user_id&&currentUser?.id===entry.actor_user_id?(currentUser.email||"Signed-in Super Administrator"):"Administrator account";
    meta.append(addMeta(meta,"Performed by",actor));
-   meta.append(addMeta(meta,"Affected account",entry.target_user_id?safeReference(entry.target_user_id):"Not applicable"));
+   meta.append(addMeta(meta,"Affected account",entry.target_user_id?safeReference(entry.target_user_id,details):"Not applicable"));
    card.append(meta);
    const visibleDetails=Object.entries(details).map(([key,value])=>({label:detailLabels[key]||humanize(key),value:displayDetailValue(key,value)})).filter(item=>item.value!==null);
    if(visibleDetails.length){
