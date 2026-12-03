@@ -42,7 +42,7 @@ const db=window.supabase.createClient("https://nftxptjpgidcsgtaltjn.supabase.co"
 const $=id=>document.getElementById(id);
 const departments={operations:"Operations",supplier_management:"Supplier Management (legacy record)",catalogue:"Catalogue (legacy record)",supplier_catalogue:"Supplier & Catalogue",finance:"Finance, Payments & Tax",advertisers_communications:"Advertisers & Communications"};
 const canonicalDepartments=["operations","supplier_catalogue","finance","advertisers_communications"];
-const roles={operations:"operations_admin",supplier_catalogue:"supplier_catalogue_admin",finance:"finance_admin",advertisers_communications:"advertisers_admin"};
+const roles={operations:"operations_admin",supplier_management:"supplier_admin",supplier_catalogue:"supplier_catalogue_admin",finance:"finance_admin",catalogue:"catalogue_admin",advertisers_communications:"advertisers_admin"};
 const roleNames={super_admin:"Super Administrator",operations_admin:"Operations Administrator",supplier_admin:"Supplier Administrator (legacy)",finance_admin:"Finance Administrator",catalogue_admin:"Catalogue Administrator (legacy)",supplier_catalogue_admin:"Supplier & Catalogue Administrator",advertisers_admin:"Advertisers & Communications Administrator"};
 let employees=[],accounts=[],pending=null;
 function msg(id,value,type=""){const n=$(id);n.textContent=value;n.className="message"+(type?" "+type:"");}
