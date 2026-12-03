@@ -81,7 +81,7 @@ const detailLabels={
  reason:"Recorded reason",department:"Department",employment_status:"Employment status"
 };
 function humanize(value){
- return String(value||"").replace(/_/g," ").replace(/\\b\\w/g,c=>c.toUpperCase());
+ return String(value||"").replace(/_/g," ").replace(/\b\w/g,c=>c.toUpperCase());
 }
 function safeReference(value){
  if(!value)return "Not applicable";
