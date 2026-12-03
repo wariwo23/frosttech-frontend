@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Role &amp; Permission Management | FrostTech</title>
+<style>
+:root{--navy:#063b70;--blue:#0879c9;--bg:#f3f6fa;--line:#dce3eb;--ink:#172333}
+*{box-sizing:border-box}body{margin:0;font-family:Arial,sans-serif;background:var(--bg);color:var(--ink)}
+header{background:var(--navy);color:#fff;padding:18px}header a{color:#fff}main{max-width:1100px;margin:auto;padding:16px}
+.card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:18px;margin:14px 0}
+h1{font-size:22px;margin:0 0 8px}h2{color:var(--navy);margin-top:0}h3{margin:0 0 8px;color:var(--navy)}
+button{border:0;border-radius:6px;padding:10px 13px;background:var(--blue);color:#fff;font:inherit;cursor:pointer}
+button:disabled{opacity:.55;cursor:wait}.message{padding:11px;border-radius:6px;background:#e8f3ff;color:#06477c;line-height:1.45;overflow-wrap:anywhere}
+.message.error{background:#ffebee;color:#a11919}.message.success{background:#e8f5ed;color:#17633c}.message.warning{background:#fff4dc;color:#805000}
+.muted{color:#536579;font-size:14px;line-height:1.5}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.role{border:1px solid var(--line);border-radius:8px;padding:14px;min-width:0}.count{font-size:13px;color:#536579;font-weight:bold}
+ul{padding-left:20px;margin:10px 0 0}li{margin:6px 0;overflow-wrap:anywhere}.permission{font-family:monospace;font-size:13px;overflow-wrap:anywhere}
+.table-wrap{overflow-x:auto}table{border-collapse:collapse;width:100%;min-width:520px}th,td{text-align:left;padding:10px;border-bottom:1px solid var(--line);vertical-align:top}th{background:#edf3fa}
+.tag{display:inline-block;padding:4px 7px;border-radius:5px;background:#edf3f8;font-size:12px;font-weight:bold}
+@media(max-width:560px){.card{padding:13px}header h1{font-size:20px}}
+</style>
+</head>
+<body>
+<header>
+<h1>FrostTech HVAC and Refrigeration</h1>
+<p>Role &amp; Permission Management</p>
+<p><a href="admin.html">Return to Super Administrator Dashboard</a> · <a href="department-operator-management.html">Department &amp; Operator Management</a></p>
+</header>
+<main>
+<section class="card">
+<h2 id="heading">Verifying Super Administrator access</h2>
+<p id="status" class="message" role="status">Please wait…</p>
+<p id="identity" class="hidden">Signed in as <strong id="email"></strong> · <strong>Super Administrator</strong></p>
+</section>
+<div id="panel" class="hidden">
+<section class="card">
+<h2>Role and permission governance</h2>
+<p class="muted">This is the production permission matrix currently enforced by the database. Permissions are checked server-side; hiding a button or opening a workspace does not grant access.</p>
+<p id="holdStatus" class="message">Checking appointment control…</p>
+<div class="grid" id="summary"></div>
+</section>
+<section class="card">
+<h2>Current role permission matrix</h2>
+<p class="muted">Each departmental role receives only the permissions listed beneath it. The permanent Super Administrator has separate server-verified oversight authority and is not represented as a departmental permission list.</p>
+<div id="roles" class="grid"><p class="muted">Loading role permissions…</p></div>
+</section>
+<section class="card">
+<h2>Database policy coverage</h2>
+<p class="muted">This report compares permissions referenced by public database row-level security policies with the role grants currently recorded.</p>
+<p class="message warning">A permission showing “None” has no departmental role assignment. It remains denied to departmental administrators unless a future reviewed change explicitly grants it.</p>
+<div class="table-wrap"><table><thead><tr><th>Permission key</th><th>Assigned departmental roles</th><th>Policy references</th></tr></thead><tbody id="coverage"><tr><td colspan="3">Loading policy coverage…</td></tr></tbody></table></div>
+</section>
+<section class="card">
+<h2>Change control and security boundaries</h2>
+<ul>
+<li>Only the verified Super Administrator can view this matrix.</li>
+<li>The permission table is not directly readable or writable by authenticated users.</li>
+<li>Departmental roles cannot grant permissions to themselves or other users.</li>
+<li>Role-permission changes are not exposed as casual switches. The current permission keys do not yet have a complete approved catalogue of descriptions, owners, risk levels and approval rules. Changes must therefore remain controlled through reviewed database migrations.</li>
+<li>The departmental appointment and reactivation hold remains independent and is not changed by this page.</li>
+</ul>
+</section>
+</div>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+"use strict";
+const db=window.supabase.createClient("https://nftxptjpgidcsgtaltjn.supabase.co","sb_publishable_9b9QzhXqSJflCKDUc2sQnA_p4f0pblV");
+const $=id=>document.getElementById(id);
+const roleNames={
+ operations_admin:"Operations & Customer Matters",
+ supplier_admin:"Supplier Administration (legacy role)",
+ supplier_catalogue_admin:"Supplier & Catalogue Management",
+ finance_admin:"Finance, Payments & Tax",
+ catalogue_admin:"Catalogue Administration (legacy role)",
+ advertisers_admin:"Advertisers & Communications"
+};
+function status(message,type=""){const n=$("status");n.textContent=message;n.className="message"+(type?" "+type:"");}
+function el(tag,text,cls=""){const n=document.createElement(tag);n.textContent=text??"";if(cls)n.className=cls;return n;}
+function renderRoles(rows){
+ const grouped=new Map();
+ rows.forEach(r=>{if(!grouped.has(r.role))grouped.set(r.role,[]);grouped.get(r.role).push(r.permission);});
+ const root=$("roles");root.replaceChildren();
+ Object.keys(roleNames).forEach(role=>{
+  const permissions=grouped.get(role)||[];
+  const card=el("article","","role");
+  card.append(el("h3",roleNames[role]));
+  card.append(el("div",role+" · "+permissions.length+" permission(s)","count"));
+  const list=el("ul","");
+  permissions.forEach(permission=>list.append(el("li",permission,"permission")));
+  if(!permissions.length)list.append(el("li","No permission grants recorded.","muted"));
+  card.append(list);root.append(card);
+ });
+ const superCard=el("article","","role");
+ superCard.append(el("h3","Super Administrator"));
+ superCard.append(el("div","Server-verified permanent authority","count"));
+ superCard.append(el("p","Full administrative oversight is granted by the protected Super Administrator role check, not by rows in the departmental permission table.","muted"));
+ root.prepend(superCard);
+}
+function renderCoverage(rows){
+ const root=$("coverage");root.replaceChildren();
+ rows.forEach(r=>{
+  const tr=el("tr","");tr.append(el("td",r.permission,"permission"));
+  tr.append(el("td",r.assigned_roles==="None"?"None — denied by default":r.assigned_roles));
+  tr.append(el("td",String(r.policy_count)));
+  root.append(tr);
+ });
+ if(!rows.length)root.append(el("tr","")).firstChild.append(el("td","No permission-checked policies were returned."));
+ const unassigned=rows.filter(r=>r.assigned_roles==="None").length;
+ $("summary").replaceChildren(
+  summaryCard("Departmental roles",String(Object.keys(roleNames).length)),
+  summaryCard("Assigned grants",String(document.querySelectorAll("#roles li.permission").length)),
+  summaryCard("Policy permission keys",String(rows.length)),
+  summaryCard("Unassigned policy keys",String(unassigned))
+ );
+}
+function summaryCard(label,value){const c=el("div","","role");c.append(el("div",label,"muted"),el("h3",value));return c;}
+async function start(){
+ try{
+  const {data:userData,error:userError}=await db.auth.getUser();
+  if(userError||!userData.user)throw new Error("Please sign in through the FrostTech Super Administrator portal.");
+  const {data:role,error:roleError}=await db.rpc("admin_get_my_role");
+  if(roleError)throw roleError;if(role!=="super_admin")throw new Error("Only the Super Administrator can view role permissions.");
+  $("email").textContent=userData.user.email||"";
+  $("identity").classList.remove("hidden");$("panel").classList.remove("hidden");
+  $("heading").textContent="Role & Permission Management";status("Super Administrator access verified.","success");
+  const [matrix,coverage,hold]=await Promise.all([
+   db.rpc("admin_list_role_permission_matrix"),
+   db.rpc("admin_list_permission_policy_coverage"),
+   db.rpc("admin_get_departmental_appointments_enabled")
+  ]);
+  if(matrix.error)throw matrix.error;if(coverage.error)throw coverage.error;
+  renderRoles(Array.isArray(matrix.data)?matrix.data:[]);
+  renderCoverage(Array.isArray(coverage.data)?coverage.data:[]);
+  if(hold.error){$("holdStatus").textContent="Appointment hold status could not be verified. Existing server-side appointment safeguards remain in force.";$("holdStatus").className="message warning";}
+  else{$("holdStatus").textContent=hold.data===true?"Departmental appointments are enabled by explicit Super Administrator authorization.":"Departmental appointments and reactivations remain ON HOLD.";$("holdStatus").className="message"+(hold.data===true?" success":" warning");}
+ }catch(e){$("heading").textContent="Access not available";status(e.message||"Role and permission records could not be loaded.","error");}
+}
+start();
+</script>
+</body>
+</html>
