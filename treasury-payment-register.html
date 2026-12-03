@@ -45,6 +45,8 @@ function render(){
  list.forEach(r=>{
   const c=el("div","");c.className="record";
   c.append(el("h3",r.payment_request_ref+" · "+r.request_status.toUpperCase()));
+  const workflowTest = r.payment_request_ref === "FT-PAY-20261130-132EBE86" || r.source_reference === "STAGE2-ITEM2-TEST-001" || String(r.payee_name||"").toUpperCase().includes("DO NOT PAY");
+  if(workflowTest){const warning=el("p","WORKFLOW TEST RECORD — DO NOT PAY. This historical test request is preserved for audit and is permanently blocked from payment execution.","message error");c.append(warning);}
   c.append(el("p","Payee: "+r.payee_name+" · Amount: "+money(r.amount)+" · Category: "+r.payment_category));
   c.append(el("p","Purpose: "+r.payment_purpose));
   c.append(el("p","Payee bank: "+(r.payee_bank_name||"—")+" · Masked account: "+(r.payee_account_masked||"—")+" · Due: "+date(r.due_date)));
@@ -58,7 +60,7 @@ function render(){
     c.append(btn("Approve",()=>decide(r,"approved"),""));
     c.append(btn("Reject",()=>decide(r,"rejected"),"danger"));
   }
-  if(["finance_admin","super_admin"].includes(role)&&r.request_status==="approved"){
+  if(["finance_admin","super_admin"].includes(role)&&r.request_status==="approved"&&!workflowTest){
     c.append(btn("Record Confirmed Payment",()=>showExecution(r),""));
   }
   root.append(c);
