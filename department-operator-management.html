@@ -99,7 +99,8 @@ function renderEmployees(){
  card.append(node("p","Departmental role: "+(roleNames[current]||"Not appointed")));
  const actions=node("div","","actions");
  if(e.employment_status==="active"&&e.auth_user_id&&roles[e.department]){
- const b=node("button",current?"Assign / Reassign Department":"Appoint Department Administrator");
+ const b=node("button",appointmentsEnabled?(current?"Assign / Reassign Department":"Appoint Department Administrator"):(current?"Reassignment — On Hold":"Appointment — On Hold"),appointmentsEnabled?"":"secondary");
+ if(!appointmentsEnabled){b.disabled=true;b.title="The Super Administrator appointment hold is active.";}
  b.type="button";b.addEventListener("click",()=>confirmAction((current?"Reassign":"Appoint")+" "+e.full_name+" as "+roleNames[roles[e.department]]+" in "+departments[e.department]+"?",async()=>{
  b.disabled=true;try{const {error}=await db.rpc("admin_appoint_departmental_admin",{p_user_id:e.auth_user_id,p_role:roles[e.department]});if(error)throw error;msg("employeeStatus","Department assignment updated for "+e.full_name+".","success");await loadEmployees();await loadAdmins();}catch(err){msg("employeeStatus",err.message||"Department assignment failed.","error");b.disabled=false;}
  }));actions.append(b);
