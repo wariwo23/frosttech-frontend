@@ -96,12 +96,13 @@ async function loadCases(){
 }
 async function loadNotes(id,container){
  container.textContent="Loading internal notes…";
- const {data,error}=await db.from("ft_customer_support_case_messages").select("sender_name,message_body,sent_at,is_internal_note").eq("case_id",id).order("sent_at",{ascending:true});
+ const {data,error}=await db.rpc("ft_ops_list_customer_support_internal_notes",{p_case_id:id});
  if(error){container.textContent=error.message;return;}container.replaceChildren();
- const notes=(data||[]).filter(x=>x.is_internal_note);
+ const notes=data||[];
  if(!notes.length){container.append(make("p","No internal notes recorded.","muted"));return;}
  notes.forEach(n=>{const x=make("div",null,"note");x.append(make("strong",(n.sender_name||"Operations")+" · "+date(n.sent_at)));x.append(make("p",n.message_body));container.append(x);});
 }
+
 async function createCase(){
  if(preview)return;
  const required=["customerName","subject","description"];for(const id of required){if(!$(id).value.trim()){setStatus("status","Complete customer name, subject and case details.","error");$(id).focus();return;}}
