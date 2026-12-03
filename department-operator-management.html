@@ -79,12 +79,20 @@ function renderEmployees(){
  departmentSelect.value=e.department||"";
  card.append(node("label","Assign employee to department"));
  card.append(departmentSelect);
- const moveButton=node("button","Department Reassignment Not Yet Available","secondary");
+ const moveButton=node("button","Save Department Assignment","");
  moveButton.type="button";
- moveButton.disabled=true;
- moveButton.title="The required Supabase migration has not been executed.";
+ moveButton.disabled=!departmentSelect.value || departmentSelect.value===e.department;
+ departmentSelect.addEventListener("change",()=>{moveButton.disabled=!departmentSelect.value || departmentSelect.value===e.department;});
+ moveButton.addEventListener("click",()=>confirmAction("Reassign "+(e.full_name||"this employee")+" from "+(departments[e.department]||e.department)+" to "+(departments[departmentSelect.value]||departmentSelect.value)+"? Any existing departmental administrator role will be synchronized to the new department. The permanent Super Administrator cannot be reassigned.",async()=>{
+   moveButton.disabled=true;
+   const {error}=await db.rpc("admin_reassign_frosttech_employee_department",{p_employee_id:e.employee_id,p_department:departmentSelect.value});
+   if(error){moveButton.disabled=false;throw error;}
+   msg("employeeStatus","Department assignment updated for "+(e.full_name||"employee")+".","success");
+   await loadEmployees();
+   await loadAdmins();
+ }));
  card.append(moveButton);
- card.append(node("p","Department reassignment is prepared in the review branch but remains unavailable until the separate Supabase migration is approved, executed and verified. Existing department assignments are not changed.","muted"));
+ card.append(node("p","Department changes are recorded in the administrator activity log. Existing departmental administrator access is synchronized without changing its active or suspended state.","muted"));
  const account=accounts.find(a=>a.user_id===e.auth_user_id);
  const current=account?.administrator_role||e.administrator_role||null;
  card.append(node("p","Departmental role: "+(roleNames[current]||"Not appointed")));
