@@ -1394,19 +1394,25 @@ function setupBookkeepingNavigation(){
   group.sections.forEach(id=>{const section=$(id);if(section)view.append(section);});
   host.append(view);views[group.id]=view;
  });
+ function showDashboard(){
+  Object.values(views).forEach(node=>node.classList.add("hidden"));
+  dashboard.classList.remove("hidden");
+  header.classList.add("hidden");
+  document.body.dataset.bookkeepingView="overview";
+  window.scrollTo({top:0,behavior:"smooth"});
+ }
  function showView(id){
   const group=groups.find(x=>x.id===id)||groups[0];
   Object.entries(views).forEach(([key,node])=>node.classList.toggle("hidden",key!==group.id));
-  dashboard.classList.toggle("hidden",group.id!=="overview");
-  header.classList.toggle("hidden",group.id==="overview");
+  dashboard.classList.add("hidden");
+  header.classList.remove("hidden");
   title.textContent=group.title;
   document.body.dataset.bookkeepingView=group.id;
-  if(group.id==="overview")window.scrollTo({top:0,behavior:"smooth"});
-  else $("bookkeepingNavigation").scrollIntoView({behavior:"smooth",block:"start"});
+  $("bookkeepingNavigation").scrollIntoView({behavior:"smooth",block:"start"});
  }
  document.querySelectorAll("[data-bookkeeping-view]").forEach(button=>button.addEventListener("click",()=>showView(button.dataset.bookkeepingView)));
- $("bookkeepingBack").addEventListener("click",()=>showView("overview"));
- showView("overview");
+ $("bookkeepingBack").addEventListener("click",showDashboard);
+ showDashboard();
 }
 
 
