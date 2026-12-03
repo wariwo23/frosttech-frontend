@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Customer Matters | FrostTech</title>
+<style>
+:root{--navy:#063b70;--blue:#0879c9;--bg:#f3f6fa;--line:#dce3eb;--ink:#172333}
+*{box-sizing:border-box}body{margin:0;font-family:Arial,sans-serif;background:var(--bg);color:var(--ink)}
+header{background:var(--navy);color:#fff;padding:18px}header a{color:#fff}main{max-width:1100px;margin:auto;padding:14px}
+.card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:16px;margin:14px 0}
+h1{font-size:22px;margin:0 0 8px}h2{color:var(--navy);margin-top:0}h3{margin:0 0 8px;color:var(--navy)}
+.muted{color:#586b7d;font-size:13px;line-height:1.5}.message{padding:11px;border-radius:6px;background:#e8f3ff;color:#06477c;line-height:1.45;overflow-wrap:anywhere}
+.error{background:#ffebee;color:#a11919}.success{background:#e8f5ed;color:#17633c}.warning{background:#fff4dc;color:#805000}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
+.field{margin:10px 0}.field label{display:block;font-weight:bold;font-size:13px;margin-bottom:5px}
+input,select,textarea{width:100%;padding:10px;border:1px solid #bdc9d5;border-radius:6px;font:inherit;background:#fff}
+textarea{min-height:85px;resize:vertical}
+button{border:0;border-radius:6px;background:var(--blue);color:#fff;padding:10px 13px;font:inherit;font-weight:bold;cursor:pointer}
+button:disabled{opacity:.55;cursor:wait}.secondary{background:#536779}
+.case{border:1px solid var(--line);border-radius:9px;padding:13px;margin:12px 0;background:#fff}
+.case-head{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.tag{background:#edf3f8;border-radius:5px;padding:4px 7px;font-size:12px;font-weight:bold}
+.case p{overflow-wrap:anywhere}.case-actions{border-top:1px solid var(--line);padding-top:10px;margin-top:10px}
+.note{background:#f5f8fb;border-left:3px solid var(--blue);padding:10px;margin:8px 0;border-radius:4px;white-space:pre-wrap;overflow-wrap:anywhere}
+.hidden{display:none!important}.stat{border:1px solid var(--line);border-radius:8px;padding:12px;background:#f8fbff}
+.stat strong{display:block;font-size:22px;color:var(--navy);margin-top:4px}
+@media(max-width:560px){main{padding:9px}.card{padding:12px}header h1{font-size:19px}}
+</style>
+</head>
+<body>
+<header><h1>FrostTech HVAC and Refrigeration</h1><p>Operations &amp; Customer Matters</p>
+<p><a href="departmental-admin.html">Back to Operations Dashboard</a> · <a href="admin.html">Super Administrator Command Centre</a></p></header>
+<main>
+<section class="card"><h2 id="heading">Verifying administrator access</h2><p id="status" class="message" role="status">Please wait…</p>
+<p id="identity" class="hidden">Signed in as <strong id="email"></strong> · <strong id="role"></strong></p></section>
+<div id="workspace" class="hidden">
+<section class="card"><h2>Customer support overview</h2><p class="muted">Case records, status, priorities, departmental routing and internal notes. Internal notes are not sent to customers.</p>
+<p id="mode" class="message warning"></p><div class="grid" id="stats"></div></section>
+<section class="card" id="createCard"><h2>Open a customer-support case</h2>
+<div class="grid">
+<div class="field"><label for="caseType">Case type</label><select id="caseType"><option value="general_enquiry">General enquiry</option><option value="complaint">Complaint</option><option value="service_request">Service request</option><option value="technical_support">Technical support</option><option value="delivery_issue">Delivery issue</option><option value="billing_issue">Billing issue</option><option value="refund_request">Refund request</option><option value="product_issue">Product issue</option><option value="account_issue">Account issue</option><option value="other">Other</option></select></div>
+<div class="field"><label for="priority">Priority</label><select id="priority"><option value="normal">Normal</option><option value="low">Low</option><option value="high">High</option><option value="urgent">Urgent</option><option value="critical">Critical</option></select></div>
+<div class="field"><label for="customerName">Customer name</label><input id="customerName" maxlength="180" required></div>
+<div class="field"><label for="customerEmail">Customer email (optional)</label><input id="customerEmail" type="email" maxlength="254"></div>
+<div class="field"><label for="customerPhone">Customer phone (optional)</label><input id="customerPhone" type="tel" maxlength="40"></div>
+<div class="field"><label for="orderRef">Related order reference (optional)</label><input id="orderRef" maxlength="80"></div>
+<div class="field"><label for="quoteRef">Related quotation reference (optional)</label><input id="quoteRef" maxlength="80"></div>
+</div>
+<div class="field"><label for="subject">Subject</label><input id="subject" maxlength="200" required></div>
+<div class="field"><label for="description">Case details</label><textarea id="description" maxlength="8000" required></textarea></div>
+<button id="createButton" type="button">Create Customer Case</button>
+</section>
+<section class="card"><h2>Customer-support cases</h2><button id="refreshButton" class="secondary" type="button">Refresh cases</button><p id="caseStatus" class="muted">Loading cases…</p><div id="cases"></div></section>
+</div>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+"use strict";
+const db=window.supabase.createClient("https://nftxptjpgidcsgtaltjn.supabase.co","sb_publishable_9b9QzhXqSJflCKDUc2sQnA_p4f0pblV");
+const $=id=>document.getElementById(id);let preview=false;let cases=[];
+function setStatus(id,msg,type=""){const n=$(id);n.textContent=msg;n.className="message"+(type?" "+type:"");}
+function make(tag,text,cls=""){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;}
+function date(v){if(!v)return "—";const d=new Date(v);return Number.isNaN(d.getTime())?String(v):d.toLocaleString();}
+function showStats(rows){const open=rows.filter(x=>!["resolved","closed","cancelled"].includes(x.status)).length;
+const urgent=rows.filter(x=>["urgent","critical"].includes(x.priority)&&!["resolved","closed","cancelled"].includes(x.status)).length;
+const resolved=rows.filter(x=>["resolved","closed"].includes(x.status)).length;
+$("stats").replaceChildren();
+[["Total cases",rows.length],["Open / active",open],["Urgent / critical",urgent],["Resolved / closed",resolved]].forEach(([k,v])=>{const c=make("div",null,"stat");c.append(make("div",k,"muted"),make("strong",String(v)));$("stats").append(c);});
+}
+async function loadCases(){
+ setStatus("caseStatus","Loading customer-support cases…");
+ const {data,error}=await db.from("ft_customer_support_cases").select("id,case_reference,case_type,subject,description,customer_name,customer_email,customer_phone,priority,status,assigned_department,related_order_reference,related_quotation_reference,opened_at,first_response_at,resolution_due_at,resolved_at,closed_at,resolution_summary").order("opened_at",{ascending:false}).limit(200);
+ if(error){setStatus("caseStatus",error.message||"Could not load cases.","error");return;}
+ cases=data||[];showStats(cases);const root=$("cases");root.replaceChildren();
+ if(!cases.length){root.append(make("p","No customer-support cases have been recorded yet.","muted"));setStatus("caseStatus","0 cases loaded.");return;}
+ cases.forEach(c=>{
+  const card=make("article",null,"case");const head=make("div",null,"case-head");
+  head.append(make("h3",c.case_reference+" · "+c.subject),make("span",c.status+" / "+c.priority,"tag"));card.append(head);
+  card.append(make("p",c.case_type.replaceAll("_"," ")+" · "+c.customer_name+" · "+date(c.opened_at),"muted"));
+  card.append(make("p",c.description));if(c.customer_email)card.append(make("p","Email: "+c.customer_email));if(c.customer_phone)card.append(make("p","Phone: "+c.customer_phone));
+  if(c.assigned_department)card.append(make("p","Assigned department: "+c.assigned_department.replaceAll("_"," "),"muted"));
+  if(c.resolution_summary)card.append(make("p","Resolution: "+c.resolution_summary));
+  if(preview){card.append(make("p","Super Administrator preview — changes disabled.","muted"));root.append(card);return;}
+  const actions=make("div",null,"case-actions");const grid=make("div",null,"grid");
+  const status=make("select");["open","assigned","in_progress","awaiting_customer","awaiting_third_party","resolved","closed","reopened","cancelled"].forEach(v=>{const o=make("option",v.replaceAll("_"," "));o.value=v;status.append(o);});status.value=c.status;
+  const priority=make("select");["low","normal","high","urgent","critical"].forEach(v=>{const o=make("option",v);o.value=v;priority.append(o);});priority.value=c.priority;
+  const dept=make("select");[["operations","Operations"],["finance","Finance"],["supplier_management","Supplier Management"],["supplier_catalogue","Supplier & Catalogue"],["advertisers_communications","Advertisers & Communications"],["super_admin","Super Administrator"]].forEach(([v,l])=>{const o=make("option",l);o.value=v;dept.append(o);});dept.value=c.assigned_department||"operations";
+  const resolution=make("textarea");resolution.placeholder="Resolution summary (optional)";resolution.value=c.resolution_summary||"";
+  [[ "Status",status],["Priority",priority],["Assigned department",dept],["Resolution summary",resolution]].forEach(([label,input])=>{const wrap=make("div",null,"field");wrap.append(make("label",label));wrap.append(input);grid.append(wrap);});
+  const save=make("button","Save case updates");save.type="button";save.addEventListener("click",async()=>{save.disabled=true;try{const {error}=await db.rpc("ft_ops_update_customer_support_case",{p_case_id:c.id,p_status:status.value,p_priority:priority.value,p_assigned_department:dept.value,p_resolution_summary:resolution.value.trim()||null});if(error)throw error;setStatus("caseStatus","Case "+c.case_reference+" updated.","success");await loadCases();}catch(e){setStatus("caseStatus",e.message||"Case update failed.","error");}finally{save.disabled=false;}});
+  const note=make("textarea");note.placeholder="Internal note — not sent to the customer";const add=make("button","Add internal note");add.className="secondary";add.addEventListener("click",async()=>{if(!note.value.trim()){setStatus("caseStatus","Enter an internal note first.","error");return;}add.disabled=true;try{const {error}=await db.rpc("ft_ops_add_customer_support_internal_note",{p_case_id:c.id,p_message_body:note.value.trim()});if(error)throw error;note.value="";setStatus("caseStatus","Internal note saved for "+c.case_reference+".","success");await loadNotes(c.id,notes);}catch(e){setStatus("caseStatus",e.message||"Could not save internal note.","error");}finally{add.disabled=false;}});
+  const notes=make("div");const history=make("button","Load internal notes","secondary");history.addEventListener("click",()=>loadNotes(c.id,notes));
+  actions.append(grid,save,note,add,history,notes);card.append(actions);root.append(card);
+ });
+ setStatus("caseStatus",cases.length+" case(s) loaded.");
+}
+async function loadNotes(id,container){
+ container.textContent="Loading internal notes…";
+ const {data,error}=await db.from("ft_customer_support_case_messages").select("sender_name,message_body,sent_at,is_internal_note").eq("case_id",id).order("sent_at",{ascending:true});
+ if(error){container.textContent=error.message;return;}container.replaceChildren();
+ const notes=(data||[]).filter(x=>x.is_internal_note);
+ if(!notes.length){container.append(make("p","No internal notes recorded.","muted"));return;}
+ notes.forEach(n=>{const x=make("div",null,"note");x.append(make("strong",(n.sender_name||"Operations")+" · "+date(n.sent_at)));x.append(make("p",n.message_body));container.append(x);});
+}
+async function createCase(){
+ if(preview)return;
+ const required=["customerName","subject","description"];for(const id of required){if(!$(id).value.trim()){setStatus("status","Complete customer name, subject and case details.","error");$(id).focus();return;}}
+ $("createButton").disabled=true;setStatus("status","Creating customer-support case…");
+ try{const {data,error}=await db.rpc("ft_ops_create_customer_support_case",{
+ p_case_type:$("caseType").value,p_subject:$("subject").value.trim(),p_description:$("description").value.trim(),
+ p_customer_name:$("customerName").value.trim(),p_customer_email:$("customerEmail").value.trim()||null,
+ p_customer_phone:$("customerPhone").value.trim()||null,p_priority:$("priority").value,
+ p_related_order_reference:$("orderRef").value.trim()||null,p_related_quotation_reference:$("quoteRef").value.trim()||null
+ });if(error)throw error;
+ ["customerName","customerEmail","customerPhone","orderRef","quoteRef","subject","description"].forEach(id=>$(id).value="");
+ setStatus("status","Customer-support case created successfully. Reference: "+data,"success");await loadCases();
+ }catch(e){setStatus("status",e.message||"Could not create the case.","error");}finally{$("createButton").disabled=false;}
+}
+async function start(){
+ try{const {data:u,error:ue}=await db.auth.getUser();if(ue||!u.user)throw new Error("Sign in through the FrostTech administrator login first.");
+ const {data:role,error:re}=await db.rpc("admin_get_my_role");if(re)throw re;
+ if(!["super_admin","operations_admin"].includes(role))throw new Error("This workspace is restricted to Operations and the Super Administrator.");
+ preview=role==="super_admin";$("email").textContent=u.user.email||"";$("role").textContent=preview?"Super Administrator — Preview":"Operations Administrator";
+ $("identity").classList.remove("hidden");$("workspace").classList.remove("hidden");$("heading").textContent="Operations & Customer Matters";setStatus("status",preview?"Super Administrator access verified. Read-only preview mode.":"Operations administrator access verified.","success");
+ $("mode").textContent=preview?"Read-only preview. No case records can be created or changed.":"Operations access is limited to customer-support and CRM permissions. Customer identity due-diligence records remain outside this workspace.";
+ if(preview){$("createCard").classList.add("hidden");}
+ $("createButton").disabled=preview;await loadCases();
+ }catch(e){$("heading").textContent="Access not available";setStatus("status",e.message||"Could not verify access.","error");}
+}
+$("createButton").addEventListener("click",createCase);$("refreshButton").addEventListener("click",loadCases);start();
+</script>
+</body></html>
