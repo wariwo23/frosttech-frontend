@@ -2023,6 +2023,18 @@ async function requireAdmin() {
         );
     }
 
+    // A profile-level admin flag is not sufficient for Super Administrator access.
+    // Confirm the authoritative active administrator assignment through the protected RPC.
+    const { data: administratorRole, error: administratorRoleError } =
+        await db.rpc("admin_get_my_role");
+
+    if (administratorRoleError || administratorRole !== "super_admin") {
+        await db.auth.signOut();
+        throw new Error(
+            "Active Super Administrator access could not be verified. Please contact the Super Administrator."
+        );
+    }
+
     currentAdmin = user;
 
     return { user, profile, redirected: false };
