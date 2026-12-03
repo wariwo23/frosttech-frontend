@@ -1,24 +1,41 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Advertisers &amp; Communications | FrostTech</title>
+<meta name="theme-color" content="#063b70"><title>Advertisers &amp; Communications | FrostTech</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f3f6fa;color:#172333;font:15px Arial,sans-serif}
-header{background:#063b70;color:#fff;padding:20px}main{max-width:900px;margin:auto;padding:16px}
+header{background:#063b70;color:#fff;padding:20px}main{max-width:1000px;margin:auto;padding:16px}
 .card{background:#fff;border:1px solid #dce3eb;border-radius:10px;padding:18px;margin:14px 0}
-h1{font-size:22px;margin:0 0 8px}h2{color:#063b70}.message{padding:12px;border-radius:7px;background:#e8f3ff;color:#06477c;line-height:1.5}
-button{border:0;border-radius:6px;background:#536579;color:#fff;padding:11px 16px;font-weight:bold}
-.muted{color:#5c6d7e;line-height:1.55}a{color:#0879c9}
+h1{font-size:22px;margin:0 0 8px}h2{color:#063b70;margin-top:0}.message{padding:12px;border-radius:7px;background:#e8f3ff;color:#06477c;line-height:1.5}
+.muted{color:#5c6d7e;line-height:1.55}.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.stat{background:#f2f7fb;border:1px solid #dce6ef;border-radius:8px;padding:14px}.stat strong{display:block;font-size:24px;color:#063b70;margin-top:6px}
+.actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
+a.action,button{display:block;text-align:center;text-decoration:none;border:0;border-radius:7px;background:#0879c9;color:white;padding:13px 14px;font-weight:bold}
+a.secondary{background:#e8eef5;color:#173650}button{cursor:pointer}a{color:#0879c9}
+.status{overflow-wrap:anywhere}.hidden{display:none}
 </style></head><body>
 <header><h1>FrostTech HVAC and Refrigeration</h1><p>Advertisers &amp; Communications Administration</p></header>
 <main>
-<section class="card"><h2 id="heading">Verifying departmental access</h2><p id="status" class="message">Checking your assigned FrostTech role…</p><p id="identity" hidden></p></section>
-<section class="card"><h2>Department responsibilities</h2>
-<ul><li>Advertiser applications and document review</li><li>Campaign content review and approval workflow</li><li>Customer and advertiser communications</li><li>Notification delivery monitoring</li></ul>
-<p class="muted">This department does not control advertising package prices, payment verification, refunds, or payment status. Those financial controls remain separate.</p>
+<section class="card"><h2 id="heading">Verifying departmental access</h2><p id="status" class="message">Checking your assigned FrostTech role…</p><p id="identity" class="muted" hidden></p></section>
+<section class="card"><h2>Department overview</h2><p class="muted">Live read-only counts from the existing advertiser and advertising registers. Use the protected workspaces below for reviews. This overview does not create, approve, reject, publish, charge, or send anything.</p>
+<div class="stats">
+<div class="stat">Advertiser accounts<strong id="advertisers">—</strong></div>
+<div class="stat">Pending advertiser applications<strong id="pendingAdvertisers">—</strong></div>
+<div class="stat">Pending documents<strong id="pendingDocuments">—</strong></div>
+<div class="stat">Submitted advertisements<strong id="submittedAds">—</strong></div>
+<div class="stat">Advertising orders<strong id="adOrders">—</strong></div>
+<div class="stat">Advertising payments<strong id="adPayments">—</strong></div>
+</div><p id="refreshStatus" class="muted" role="status"></p><button id="refresh" type="button">Refresh Overview</button>
 </section>
-<section class="card"><h2>Workspace integration status</h2>
-<p class="message">Departmental role and permission mapping are installed. The advertising review interface and notification actions are being reconciled against the new permission model. Until that compatibility work is complete, this page is intentionally read-only. No campaign, payment or customer record can be changed here.</p>
-<p><a href="departmental-admin.html">Return to departmental portal</a> · <a href="index.html">Return to marketplace</a></p>
+<section class="card"><h2>Protected workspaces</h2><div class="actions">
+<a class="action" href="admin.html">Advertiser Verification &amp; CAC Review</a>
+<a class="action" href="advertising-review.html">Paid Advertising Campaign Review</a>
+<a class="action secondary" href="admin.html">Notification Centre (Super Admin)</a>
+<a class="action secondary" href="departmental-admin.html">Return to Departmental Portal</a>
+</div><p class="muted">Advertiser Verification is available from the Administration Dashboard under “Advertiser Verification”. Notification Centre is a Super Administrator-only workspace. Campaign approval is restricted to paid Development/Test campaigns; production campaign activation is not enabled here.</p>
+</section>
+<section class="card"><h2>Communications and delivery controls</h2>
+<p class="message">Email notification recovery remains restricted to the Super Administrator and disabled while the email sending-domain hold is active. This page does not send email, resend failed messages, or change notification records.</p>
+<p class="muted">Payment verification, advertising package pricing, refunds, and payment status remain outside this department’s authority.</p>
 <button id="logout" type="button">Sign Out</button>
 </section>
 </main>
@@ -26,13 +43,32 @@ button{border:0;border-radius:6px;background:#536579;color:#fff;padding:11px 16p
 <script>
 "use strict";
 const db=window.supabase.createClient("https://nftxptjpgidcsgtaltjn.supabase.co","sb_publishable_9b9QzhXqSJflCKDUc2sQnA_p4f0pblV");
-(async()=>{const status=document.getElementById("status");try{
- const {data:{user},error:uerr}=await db.auth.getUser();if(uerr||!user)throw new Error("Please sign in through Departmental Sign-in.");
- const {data:role,error}=await db.rpc("admin_get_my_role");if(error)throw error;
- if(role!=="advertisers_admin"&&role!=="super_admin")throw new Error("This workspace is restricted to Advertisers & Communications Administrators.");
- document.getElementById("heading").textContent=role==="super_admin"?"Advertisers & Communications — Super Admin Preview":"Advertisers & Communications Administration";
- document.getElementById("identity").hidden=false;document.getElementById("identity").textContent="Signed in: "+(user.email||"Administrator")+" · "+role;
- status.textContent="Access verified. The workspace is currently read-only while campaign and notification permissions are being reconciled.";
-}catch(e){status.textContent=e.message||"Access verification failed.";status.style.background="#ffebee";status.style.color="#a11919";}})();
-document.getElementById("logout").onclick=async()=>{const {error}=await db.auth.signOut();if(error){document.getElementById("status").textContent=error.message;return;}location.href="department-sign-in.html";};
+const $=id=>document.getElementById(id);
+async function count(table,filters=[]){let q=db.from(table).select("id",{count:"exact",head:true});for(const [method,key,value] of filters)q=q[method](key,value);const {count,error}=await q;if(error)throw error;return Number(count||0);}
+async function load(){
+ $("refreshStatus").textContent="Refreshing live register counts…";
+ const values=await Promise.all([
+  count("advertisers"),count("advertisers",[["eq","verification_status","pending"]]),
+  count("advertiser_documents",[["eq","review_status","pending"],["is","removed_at",null]]),
+  count("advertisement_submissions",[["eq","status","submitted"]]),
+  count("advertising_orders"),count("advertising_payments")
+ ]);
+ ["advertisers","pendingAdvertisers","pendingDocuments","submittedAds","adOrders","adPayments"].forEach((id,i)=>$(id).textContent=values[i].toLocaleString("en-NG"));
+ $("refreshStatus").textContent="Overview refreshed. Counts are live register totals; no records were changed.";
+}
+(async()=>{
+ try{
+  const {data:{user},error:uerr}=await db.auth.getUser();if(uerr||!user)throw new Error("Please sign in through Departmental Sign-in.");
+  const {data:role,error}=await db.rpc("admin_get_my_role");if(error)throw error;
+  if(role!=="advertisers_admin"&&role!=="super_admin")throw new Error("This workspace is restricted to Advertisers & Communications Administrators.");
+  const {data:readPermission,error:permissionError}=await db.rpc("admin_has_permission",{required_permission:"advertisers.manage"});if(permissionError)throw permissionError;
+  if(role!=="super_admin"&&readPermission!==true)throw new Error("Advertiser oversight permission is required.");
+  $("heading").textContent=role==="super_admin"?"Advertisers & Communications — Super Admin Preview":"Advertisers & Communications Administration";
+  $("identity").hidden=false;$("identity").textContent="Signed in: "+(user.email||"Administrator")+" · "+role+(role==="super_admin"?" · Read-only oversight":"");
+  $("status").textContent=role==="super_admin"?"Super Administrator access verified. This overview is read-only.":"Departmental access verified. Review actions remain within their protected workspaces.";
+  await load();
+ }catch(e){$("status").textContent=e.message||"Access verification failed.";$("status").style.background="#ffebee";$("status").style.color="#a11919";$("refresh").disabled=true;}
+})();
+$("refresh").onclick=()=>load().catch(e=>$("refreshStatus").textContent=e.message||"Unable to refresh records.");
+$("logout").onclick=async()=>{const {error}=await db.auth.signOut();if(error){$("status").textContent=error.message;return;}location.href="department-sign-in.html";};
 </script></body></html>
