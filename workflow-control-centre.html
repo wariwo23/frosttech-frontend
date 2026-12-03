@@ -357,6 +357,16 @@ th,td{padding:10px;border-bottom:1px solid #e5ebf1;text-align:left;vertical-alig
 <p class="muted">Approval decisions are recorded against your authenticated account and are subject to stage permissions and separation-of-duties rules.</p>
 <div id="approvals" class="table-wrap"></div>
 </section>
+<section id="executiveApprovalCard" class="card hidden">
+<h2>Executive Approval Controls</h2>
+<p class="muted">Super Administrator workspace for central review and final decisions on workflow approval requests. Decisions are authenticated, stage-validated and permanently recorded. This panel does not create, alter or execute the underlying business transaction.</p>
+<div id="executiveApprovalMetrics" class="metrics"></div>
+<h3 style="font-size:15px;color:#063b70;margin:18px 0 8px">Pending Executive Review</h3>
+<div id="executivePendingApprovals" class="table-wrap"></div>
+<h3 style="font-size:15px;color:#063b70;margin:18px 0 8px">Recorded Approval Decisions</h3>
+<div id="executiveApprovalHistory" class="table-wrap"></div>
+<p id="executiveApprovalStatus" class="muted" aria-live="polite"></p>
+</section>
 <section id="escalationsCard" class="card hidden">
 <h2>Super Administrator — Formal Escalations</h2>
 <p class="muted">Only the Super Administrator can create or resolve formal escalations. Named recipients can submit one response without changing escalation ownership or status.</p><div id="escalationMetrics" class="metrics"></div><div class="toolbar"><button id="queueEscalationAlerts" type="button">Queue Overdue Escalation Alerts</button></div><p class="muted">This Super Administrator action queues deduplicated in-app alerts for overdue, unanswered escalations. It does not resolve or reassign them.</p>
@@ -1057,6 +1067,64 @@ async function loadApprovals(){
   td.appendChild(wrap);
  });
 }
+async function loadExecutiveApprovalControls(){
+ if(currentRole!=="super_admin")return;
+ const [requestResult,decisionResult]=await Promise.all([
+  db.from("ft_workflow_approval_requests").select("id,approval_reference,approval_type,status,minimum_approvals,requested_by,requested_at,decision_due_at,decision_summary,instance_id,stage_id,decided_at").order("requested_at",{ascending:false}).limit(100),
+  db.from("ft_workflow_approval_decisions").select("id,approval_request_id,decision,decision_notes,decided_by,decided_at").order("decided_at",{ascending:false}).limit(100)
+ ]);
+ if(requestResult.error)throw requestResult.error;
+ if(decisionResult.error)throw decisionResult.error;
+ const requests=requestResult.data||[],decisions=decisionResult.data||[];
+ const instanceIds=[...new Set(requests.map(x=>x.instance_id).filter(Boolean))];
+ const stageIds=[...new Set(requests.map(x=>x.stage_id).filter(Boolean))];
+ const [instancesResult,stagesResult]=await Promise.all([
+  instanceIds.length?db.from("ft_workflow_instances").select("id,instance_reference,workflow_id").in("id",instanceIds):Promise.resolve({data:[],error:null}),
+  stageIds.length?db.from("ft_workflow_stages").select("id,stage_name,stage_code,workflow_id").in("id",stageIds):Promise.resolve({data:[],error:null})
+ ]);
+ if(instancesResult.error)throw instancesResult.error;
+ if(stagesResult.error)throw stagesResult.error;
+ const workflowIds=[...new Set([...(instancesResult.data||[]).map(x=>x.workflow_id),...(stagesResult.data||[]).map(x=>x.workflow_id)].filter(Boolean))];
+ const workflowsResult=workflowIds.length?await db.from("ft_workflow_definitions").select("id,workflow_name,workflow_code").in("id",workflowIds):{data:[],error:null};
+ if(workflowsResult.error)throw workflowsResult.error;
+ const instanceMap=new Map((instancesResult.data||[]).map(x=>[x.id,x]));
+ const stageMap=new Map((stagesResult.data||[]).map(x=>[x.id,x]));
+ const workflowMap=new Map((workflowsResult.data||[]).map(x=>[x.id,x]));
+ const pending=requests.filter(x=>x.status==="pending");
+ const now=Date.now();
+ const overdue=pending.filter(x=>x.decision_due_at&&new Date(x.decision_due_at).getTime()<now).length;
+ const approved=decisions.filter(x=>x.decision==="approved").length;
+ const rejected=decisions.filter(x=>x.decision==="rejected").length;
+ const metricRoot=$("executiveApprovalMetrics");metricRoot.replaceChildren();
+ [["Pending approvals",pending.length],["Overdue approvals",overdue],["Approved decisions (latest 100)",approved],["Rejected decisions (latest 100)",rejected]].forEach(([label,value])=>{
+  const box=document.createElement("div");box.className="metric";
+  const caption=document.createElement("span");caption.textContent=label;
+  const number=document.createElement("strong");number.textContent=String(value);
+  box.append(caption,number);metricRoot.appendChild(box);
+ });
+ table($("executivePendingApprovals"),["Approval reference","Workflow / stage","Requester account","Requested","Decision due","Summary","Decision"],pending,(tr,r)=>{
+  const instance=instanceMap.get(r.instance_id),stage=stageMap.get(r.stage_id),workflow=workflowMap.get(stage?.workflow_id||instance?.workflow_id);
+  cell(tr,r.approval_reference);
+  cell(tr,[workflow?.workflow_name||workflow?.workflow_code||"Workflow",stage?.stage_name||stage?.stage_code||"Stage",instance?.instance_reference||""].filter(Boolean).join(" · "));
+  cell(tr,r.requested_by||"System-generated");
+  cell(tr,date(r.requested_at));cell(tr,date(r.decision_due_at));cell(tr,r.decision_summary||"—");
+  const td=cell(tr,"");const actions=document.createElement("div");actions.className="actions";
+  [["Approve","approved"],["Reject","rejected"]].forEach(([label,decision])=>{
+   const button=document.createElement("button");button.type="button";button.textContent=label;
+   if(decision==="rejected")button.className="secondary";
+   button.addEventListener("click",()=>openAction(decision,r.id,label+" approval","This executive decision will be recorded against your authenticated Super Administrator account and cannot be edited or deleted."));
+   actions.appendChild(button);
+  });
+  td.appendChild(actions);
+ });
+ const requestMap=new Map(requests.map(x=>[x.id,x]));
+ table($("executiveApprovalHistory"),["Approval reference","Decision","Decision-maker account","Decision date","Decision notes"],decisions,(tr,d)=>{
+  const request=requestMap.get(d.approval_request_id);
+  cell(tr,request?.approval_reference||d.approval_request_id);
+  cell(tr,d.decision);cell(tr,d.decided_by);cell(tr,date(d.decided_at));cell(tr,d.decision_notes||"—");
+ });
+ $("executiveApprovalStatus").textContent="Showing up to 100 recent approval requests and 100 recorded decisions. Full source records remain in the protected database registers.";
+}
 async function loadActiveWorkflows(){
  const {data,error}=await db.from("ft_workflow_definitions").select("id,workflow_code,workflow_name,applies_to_entity,effective_from,effective_to").eq("status","active").order("workflow_name");
  if(error)throw error;
@@ -1749,7 +1817,7 @@ async function refresh(){
  $("refresh").disabled=true;setStatus("Loading authorised workflow records…");
  try{
   if(currentRole==="super_admin"){await Promise.all([loadSummary(),loadDefinitions(),loadExecutiveDashboard(),loadMonthlyPerformance(),loadReportingPeriods(),loadReportArchive(),loadReportDeliveryAudit(),loadReportProviderEvents(),loadReportExceptionNotifications(),loadReportExceptionEscalations(),loadExceptionCommandPanel(),loadExceptionCaseHistory(),loadComplianceCalendar(),loadComplianceSubmissions()])}
-  await Promise.all([loadTasks(),loadApprovals(),loadNotifications(),loadActiveWorkflows(),loadRecipientReports(),...(currentRole==="super_admin"?[loadEscalationChoices(),loadEscalations()]:[])]);
+  await Promise.all([loadTasks(),...(currentRole==="super_admin"?[loadExecutiveApprovalControls()]:[loadApprovals()]),loadNotifications(),loadActiveWorkflows(),loadRecipientReports(),...(currentRole==="super_admin"?[loadEscalationChoices(),loadEscalations()]:[])]);
   setStatus("Workflow records refreshed. Available records are limited by your database permissions.","success");
  }catch(e){console.error(e);setStatus("Some workflow records could not be loaded: "+(e.message||"Database access error."),"error")}
  finally{$("refresh").disabled=false}
@@ -1766,7 +1834,7 @@ async function start(){
   $("heading").textContent=role==="super_admin"?"Super Administrator — Workflow Oversight":"Departmental Workflow and Notifications";
   $("sessionTools").classList.remove("hidden");$("recipientReportsCard").classList.remove("hidden");
   $("tasksCard").classList.remove("hidden");
-  $("approvalsCard").classList.remove("hidden");
+  if(role==="super_admin"){$("executiveApprovalCard").classList.remove("hidden");$("approvalsCard").classList.add("hidden");}else{$("approvalsCard").classList.remove("hidden");}
   $("launchCard").classList.remove("hidden");
   $("notificationsCard").classList.remove("hidden");
   if(role==="finance_admin"||role==="super_admin"){$("statutoryPaymentAuthorisationCard").classList.remove("hidden");await loadStatutoryPaymentAuthorisation();}if(role==="super_admin"){$("complianceCalendarCard").classList.remove("hidden");$("summaryCard").classList.remove("hidden");$("executiveCard").classList.remove("hidden");$("performanceCard").classList.remove("hidden");$("reportingCard").classList.remove("hidden");$("definitionsCard").classList.remove("hidden");$("escalationsCard").classList.remove("hidden");await loadComplianceCalendar();await loadStatutoryFilingRegister();await loadComplianceSubmissions();await loadDocumentRetentionWorkspace() }
