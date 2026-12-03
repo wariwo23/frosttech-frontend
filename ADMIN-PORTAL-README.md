@@ -65,6 +65,7 @@ At the top of the dashboard you will find:
 | Catalogue | [Catalogue workspace](https://wariwo23.github.io/frosttech-frontend/catalogue-admin.html) | Product catalogue administration |
 | Direct Order Sourcing & Costing | [Direct Order Sourcing](https://wariwo23.github.io/frosttech-frontend/direct-order-sourcing.html) | Protected sourcing and costing for direct orders |
 | Workflow Control Centre | [Workflow Control Centre](https://wariwo23.github.io/frosttech-frontend/workflow-control-centre.html) | Cross-department workflow, compliance, escalation, reports and exception oversight |
+| Executive Approval Controls | [Pending Workflow Approvals](https://wariwo23.github.io/frosttech-frontend/workflow-control-centre.html#approvalsCard) | Review and decide approval requests under Super Administrator authority and workflow permissions |
 | Business Workflow Register | [Business Workflow Register](https://wariwo23.github.io/frosttech-frontend/business-workflow-register.html) | Business record categories and automatic business-event intake |
 
 The Super Administrator can open department workspaces even when a departmental operator has not yet been appointed. Opening a workspace does not appoint an employee or change departmental assignments.
