@@ -2668,7 +2668,7 @@
         const { data, error } = await window.supabaseClient
           .from("products")
           .select(
-            "id, name, category, brand, model, description, image_url, selling_price"
+            "id, name, category, brand, model, description, image_url"
           )
           .eq("is_active", true)
           .order("created_at", { ascending: false })
