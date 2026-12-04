@@ -17,8 +17,24 @@
 </section>
 <p id="pageMessage" class="message" role="status">Loading…</p>
 </main>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
+window.__ftSupabaseReady = new Promise((resolve, reject) => {
+  const loadFallback = () => {
+    const fallback = document.createElement("script");
+    fallback.src = "https://unpkg.com/@supabase/supabase-js@2";
+    fallback.onload = resolve;
+    fallback.onerror = () => reject(new Error("The secure connection library could not be loaded. Check your internet connection and reload this page."));
+    document.head.append(fallback);
+  };
+  const primary = document.createElement("script");
+  primary.src = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2";
+  primary.onload = resolve;
+  primary.onerror = loadFallback;
+  document.head.append(primary);
+});
+</script>
+<script>
+window.__ftSupabaseReady.then(() => {
 "use strict";
 const db=window.supabase.createClient("https://nftxptjpgidcsgtaltjn.supabase.co","sb_publishable_9b9QzhXqSJflCKDUc2sQnA_p4f0pblV");
 const $=id=>document.getElementById(id);let role="",user=null,preview=false,eligible=[];
@@ -106,6 +122,19 @@ async function refreshAll(){ $("refresh").disabled=true;message("Refreshing supp
 $("prepare").onclick=async()=>{const checked=[...document.querySelectorAll("#eligible input:checked")];const suppliers=[...new Set(checked.map(x=>x.dataset.supplier))];if(!checked.length||suppliers.length!==1){message("Select order items for exactly one supplier.","error");return}const ok=await confirmAction("Prepare a settlement using only these completed order items and the verified supplier tax profile? The active effective WHT rule will be applied. The settlement will then be submitted for independent Super Administrator approval.","Prepare & Submit");if(ok===null)return;$("prepare").disabled=true;try{const prepared=await rpc("frosttech_finance_prepare_supplier_settlement",{p_supplier_id:suppliers[0],p_order_item_ids:checked.map(x=>x.value)});await rpc("frosttech_finance_submit_supplier_settlement",{p_settlement_id:prepared.settlement_id,p_note:ok||"Submitted for independent Super Administrator approval"});message("Settlement "+prepared.settlement_id+" submitted. Gross "+money(prepared.gross_entitlement)+" · WHT "+money(prepared.wht_amount)+" · Net "+money(prepared.net_payable)+". Awaiting Super Administrator approval.","success");await refreshAll()}catch(e){message(e.message||"Settlement preparation failed.","error")}finally{selectionChanged()}};
 $("disbursementCancel").onclick=()=>{$("disbursementModal").classList.remove("open");pendingDisbursementSettlement=null};$("disbursementSave").onclick=saveDisbursement;$("refresh").onclick=refreshAll;$("logout").onclick=async()=>{await db.auth.signOut();location.href="finance-admin.html"};
 (async()=>{try{const {data:{user:u},error}=await db.auth.getUser();if(error)throw error;if(!u)throw new Error("Sign in through Finance Administration first.");user=u;role=await rpc("admin_get_my_role",{});if(!["finance_admin","super_admin"].includes(role))throw new Error("Finance Administrator or Super Administrator access required.");preview=role==="super_admin";$("identity").textContent=u.email+" · "+(preview?"Super Administrator — Read-only preview":"Finance Administrator");$("workspace").classList.remove("hidden");if(preview){$("prepare").disabled=true;access("Super Administrator access verified. Approval controls are available; preparation and tax-profile verification are read-only in preview.","success")}else access("Finance Administrator access verified.","success");await refreshAll()}catch(e){access(e.message||"Access verification failed.","error");message(e.message||"Unable to open Supplier Settlement Management.","error")}})();
+}).catch(error => {
+  const accessMessage = document.getElementById("access");
+  const pageMessage = document.getElementById("pageMessage");
+  const detail = error && error.message ? error.message : "Unable to start the secure administrator workspace.";
+  if (accessMessage) {
+    accessMessage.textContent = detail;
+    accessMessage.className = "message error";
+  }
+  if (pageMessage) {
+    pageMessage.textContent = detail + " Please reload after connectivity is restored.";
+    pageMessage.className = "message error";
+  }
+});
 </script>
 <div id="modal" class="ft-modal-backdrop" aria-hidden="true"><section class="ft-modal" role="dialog" aria-modal="true"><h2>FrostTech Confirmation</h2><p id="modalText"></p><textarea id="modalReason" class="hidden" rows="3" maxlength="1000" placeholder="Enter reason"></textarea><div class="ft-modal-actions"><button id="modalNo" class="secondary">Cancel</button><button id="modalYes">Continue</button></div></section></div>
 <div id="disbursementModal" class="ft-modal-backdrop" aria-hidden="true"><section class="ft-modal" role="dialog" aria-modal="true" aria-labelledby="disbursementTitle"><h2 id="disbursementTitle">Record Supplier Disbursement</h2><p class="muted">This creates a pending evidence record only. It does not transfer money.</p>
