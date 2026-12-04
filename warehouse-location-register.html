@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Warehouse &amp; Stock Location Register | FrostTech</title>
+<style>
+:root{--navy:#063b70;--blue:#0879c9;--bg:#f3f6fa;--line:#dce3eb}
+*{box-sizing:border-box}body{margin:0;font:15px Arial,sans-serif;background:var(--bg);color:#172333}
+header{background:var(--navy);color:#fff;padding:18px}header h1{margin:0 0 6px;font-size:22px}
+main{width:100%;max-width:1400px;margin:auto;padding:16px}.card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:18px;margin:14px 0}
+.message{padding:12px;border-radius:6px;background:#e8f3ff;color:#06477c;overflow-wrap:anywhere}.error{background:#ffebee;color:#a11919}.success{background:#e7f6ec;color:#176534}
+button,.link{display:inline-block;background:var(--blue);color:#fff;border:0;border-radius:6px;padding:10px 14px;font-weight:bold;text-decoration:none;cursor:pointer;margin:3px}.secondary{background:#536779}
+.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}.metric{background:#f4f8fc;border:1px solid var(--line);border-radius:8px;padding:14px}.metric span{display:block;color:#536779;font-size:12px;font-weight:bold}.metric strong{display:block;color:var(--navy);font-size:26px;margin-top:7px}
+.table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}table{border-collapse:collapse;width:100%;min-width:650px;font-size:13px;margin-top:10px}th,td{border:1px solid var(--line);padding:9px;text-align:left;vertical-align:top;overflow-wrap:anywhere}th{background:#edf3f8}.empty{padding:12px;background:#f7fafc;border-radius:6px;color:#526477}.muted{color:#627487;font-size:13px}
+.checklist{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}.check{padding:12px;background:#f7fafc;border:1px solid var(--line);border-radius:7px}
+@media print{body{background:#fff}header{background:#fff;color:#000;border-bottom:1px solid #999}main{max-width:none;padding:0}.no-print,button{display:none!important}.card{break-inside:avoid}}
+</style>
+</head>
+<body>
+<header><h1>FrostTech HVAC &amp; Refrigeration Ltd</h1><div>Warehouse &amp; Stock Location Register</div></header>
+<main>
+<section class="card">
+<h2 id="heading">Verifying Super Administrator access</h2>
+<p id="status" class="message" role="status">Please wait…</p>
+<div id="controls" hidden>
+<p>Signed in: <strong id="email"></strong> · <strong>Super Administrator — read-only oversight</strong></p>
+<button id="refresh" type="button">Refresh Locations</button><button id="print" class="secondary" type="button">Print Location Report</button>
+<a class="link secondary" href="departmental-admin.html">Back to Operations</a>
+</div>
+</section>
+<section class="card">
+<h2>Current Location Operating Model</h2>
+<p class="message"><strong>No physical warehouse or stock location has been established.</strong> Accordingly, no warehouse, branch, depot, store or virtual location has been created.</p>
+<p class="muted">This page is a read-only register of formally established warehouse locations. It does not create locations or authorise stock custody, receipts, issues, transfers or balances.</p>
+</section>
+<section class="card">
+<h2>Location Overview</h2>
+<div class="metrics">
+<div class="metric"><span>Registered Locations</span><strong id="locationCount">—</strong></div>
+<div class="metric"><span>Active Locations</span><strong id="activeCount">—</strong></div>
+<div class="metric"><span>Inactive Locations</span><strong id="inactiveCount">—</strong></div>
+</div>
+</section>
+<section class="card">
+<h2>Registered Warehouse &amp; Stock Locations</h2>
+<div id="locations" class="empty">Waiting for register data.</div>
+</section>
+<section class="card">
+<h2>Conditions Before Warehouse Activation</h2>
+<div class="checklist">
+<div class="check"><strong>1. Physical existence</strong><p>Confirm FrostTech has secured a real storage site or formally approved custody arrangement.</p></div>
+<div class="check"><strong>2. Location identity</strong><p>Verify the full address, responsible custodian and permitted operating purpose.</p></div>
+<div class="check"><strong>3. Authority and controls</strong><p>Approve location ownership, access roles, stock custody and segregation of duties.</p></div>
+<div class="check"><strong>4. Evidence and opening count</strong><p>Document the physical stock count and supporting evidence before any opening movement is posted.</p></div>
+</div>
+<p class="message">All location creation and stock-operation controls remain inactive in this workspace. Any future activation must use the existing inventory permissions, RLS policies and controlled approval workflow.</p>
+</section>
+<section class="card">
+<h2>Related Inventory Workspaces</h2>
+<p><a class="link" href="inventory-stock-register.html">Stock Balances &amp; Stock Movements Register</a></p>
+</section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+"use strict";
+const db=window.supabase.createClient("https://nftxptjpgidcsgtaltjn.supabase.co","sb_publishable_9b9QzhXqSJflCKDUc2sQnA_p4f0pblV");
+const $=id=>document.getElementById(id);
+function status(message,type=""){$("status").textContent=message;$("status").className="message "+type;}
+function el(tag,value){const n=document.createElement(tag);n.textContent=value??"";return n;}
+function render(rows){
+ const wrap=el("div");wrap.className="table-wrap";const t=el("table"),head=el("thead"),hr=el("tr");
+ ["Location Code","Location Name","Address","Status","Created","Last Updated"].forEach(v=>hr.append(el("th",v)));
+ head.append(hr);t.append(head);const body=el("tbody");
+ rows.forEach(x=>{const tr=el("tr");[x.warehouse_code,x.warehouse_name,x.address||"—",x.status,new Date(x.created_at).toLocaleString(),new Date(x.updated_at).toLocaleString()].forEach(v=>tr.append(el("td",v)));body.append(tr);});
+ t.append(body);wrap.append(t);return wrap;
+}
+async function load(){
+ $("refresh").disabled=true;status("Loading production location register…");
+ try{
+  const {data,error}=await db.from("ft_inventory_warehouses").select("id,warehouse_code,warehouse_name,address,status,created_at,updated_at").order("warehouse_name");
+  if(error)throw error;
+  const rows=data||[];const active=rows.filter(x=>String(x.status).toLowerCase()==="active").length;
+  $("locationCount").textContent=rows.length.toLocaleString();$("activeCount").textContent=active.toLocaleString();$("inactiveCount").textContent=(rows.length-active).toLocaleString();
+  $("locations").replaceChildren(rows.length?render(rows):el("p","No warehouse or stock location records exist. This is expected under FrostTech’s current no-physical-warehouse operating model."));
+  if(!rows.length)$("locations").className="empty";
+  status("Production location register loaded successfully. No location records were created or changed.","success");
+ }catch(e){console.error(e);status(e.message||"Unable to load the production location register. Check inventory read permissions.","error");}
+ finally{$("refresh").disabled=false;}
+}
+async function start(){
+ try{
+  const {data:userData,error:userError}=await db.auth.getUser();if(userError||!userData.user){status("Please sign in through the FrostTech administrator portal.","error");return;}
+  const {data:role,error}=await db.rpc("admin_get_my_role");if(error)throw error;
+  if(role!=="super_admin"){status("Access denied. This register is restricted to Super Administrator read-only oversight.","error");return;}
+  $("heading").textContent="Warehouse & Stock Location Register";$("email").textContent=userData.user.email||"Super Administrator";$("controls").hidden=false;await load();
+ }catch(e){console.error(e);status(e.message||"Administrator access verification failed.","error");}
+}
+$("refresh").addEventListener("click",load);$("print").addEventListener("click",()=>window.print());start();
+</script>
+</body>
+</html>
