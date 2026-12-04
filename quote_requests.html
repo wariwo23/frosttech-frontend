@@ -142,8 +142,8 @@
   </p>
 
   <p class="login-link">
-    Need an account?
-    <a href="customer-login.html">Customer Login</a>
+    You can submit a request as a guest, or
+    <a href="customer-login.html">sign in to your customer account</a>.
   </p>
 
   <form id="quoteForm" class="quote-form">
@@ -381,17 +381,21 @@ async function loadProducts() {
   try {
     client = getClient();
 
-    const { data, error } = await client
-      .from("products")
-      .select("id, name, brand, model")
-      .eq("is_active", true)
-      .order("name");
+    const { data, error } = await client.rpc(
+      "catalogue_public_list_products"
+    );
 
     if (error) {
       throw error;
     }
 
-    products = data || [];
+    // Use the same safe public catalogue feed as the product pages.
+    // It contains display fields only and never exposes prices or supplier data.
+    products = Array.isArray(data) ? data : [];
+
+    products.sort(function(a, b) {
+      return String(a.name || "").localeCompare(String(b.name || ""));
+    });
 
     productSelect.replaceChildren();
 
@@ -475,7 +479,7 @@ productSelect.addEventListener("change", function() {
   updateProductFields();
 });
 
-async function getActiveCustomer() {
+async function getOptionalCustomer() {
   const {
     data: { user },
     error: authError
@@ -485,14 +489,14 @@ async function getActiveCustomer() {
     console.error("FrostTech authentication error:", authError);
 
     throw new Error(
-      "We could not verify your login. Please try again."
+      "We could not verify your session. Please refresh the page and try again."
     );
   }
 
+  // Guest submissions are explicitly permitted by the production
+  // quote_requests INSERT policy when customer_id is null.
   if (!user) {
-    throw new Error(
-      "Your customer session was not found. Please sign in again."
-    );
+    return null;
   }
 
   const { data: profile, error: profileError } = await client
@@ -518,7 +522,7 @@ async function getActiveCustomer() {
     profile.is_active !== true
   ) {
     throw new Error(
-      "Your account does not have an active customer profile. Please contact FrostTech support."
+      "Your signed-in account does not have an active customer profile. Please sign out or contact FrostTech support."
     );
   }
 
@@ -547,7 +551,7 @@ async function handleQuoteSubmit(event) {
       client = getClient();
     }
 
-    const user = await getActiveCustomer();
+    const user = await getOptionalCustomer();
 
     const customerName =
       document.getElementById("customerName").value.trim();
@@ -630,7 +634,7 @@ async function handleQuoteSubmit(event) {
     const description = [
       "Customer: " + customerName,
       "Phone: " + customerPhone,
-      "Email: " + (customerEmail || user.email || "Not provided"),
+      "Email: " + (customerEmail || (user && user.email) || "Not provided"),
       "Request type: " + (
         isUnlisted
           ? "Product not listed in catalogue"
@@ -646,10 +650,10 @@ async function handleQuoteSubmit(event) {
     ].join("\n");
 
     const requestData = {
-      customer_id: user.id,
+      customer_id: user ? user.id : null,
       customer_name: customerName,
       customer_phone: customerPhone,
-      customer_email: customerEmail || user.email || null,
+      customer_email: customerEmail || (user && user.email) || null,
 
       request_number: requestNumber,
       title: "Quote Request - " + productName,
