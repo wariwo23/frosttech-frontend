@@ -293,10 +293,7 @@
   async function loadProducts() {
     const previousProductId = $("productSelect").value;
 
-    const { data, error } = await db
-      .from("products")
-      .select("id,name,category,brand,model,selling_price,supplier_id,is_active")
-      .order("name");
+    const { data, error } = await db.rpc("admin_list_supplier_cost_products");
 
     if (error) throw error;
     products = data || [];
