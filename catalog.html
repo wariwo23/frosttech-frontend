@@ -181,7 +181,7 @@
 
     .catalogue-tools {
       display: grid;
-      grid-template-columns: minmax(0, 2fr) minmax(150px, 1fr) minmax(170px, 1fr);
+      grid-template-columns: minmax(0, 2fr) repeat(3, minmax(145px, 1fr));
       gap: 12px;
     }
 
@@ -643,9 +643,14 @@
           <option value="">All Categories</option>
         </select>
 
+        <select id="catalogue-subcategory" aria-label="Filter by subcategory" disabled>
+          <option value="">All Subcategories</option>
+        </select>
+
         <select id="catalogue-sort" aria-label="Sort products">
           <option value="newest">Newest first</option>
           <option value="name-asc">Name: A to Z</option>
+          <option value="name-desc">Name: Z to A</option>
         </select>
       </div>
     </section>
@@ -703,6 +708,7 @@
     const grid = document.getElementById("catalogue-grid");
     const searchInput = document.getElementById("catalogue-search");
     const categorySelect = document.getElementById("catalogue-category");
+    const subcategorySelect = document.getElementById("catalogue-subcategory");
     const sortSelect = document.getElementById("catalogue-sort");
     const countDisplay = document.getElementById("catalogue-count");
     const clearButton = document.getElementById("clear-filters");
@@ -716,6 +722,7 @@
 
     let supabaseClient;
     let allProducts = [];
+    let activeCategories = [];
 
 function formatSellingPrice(value) {
   if (value === null || value === undefined || value === "") {
@@ -873,7 +880,7 @@ function formatSellingPrice(value) {
         const { data, error } = await supabaseClient
           .from("products")
           .select(
-            "id, name, category, brand, model, description, image_url, created_at"
+            "id, name, category, category_id, subcategory_id, brand, model, description, image_url, created_at"
           )
           .eq("is_active", true)
           .order("created_at", { ascending: false });
@@ -887,7 +894,22 @@ function formatSellingPrice(value) {
 
         allProducts = Array.isArray(data) ? data : [];
 
+        // Public category metadata only; no supplier or pricing fields are requested.
+        try {
+          const categoryResult = await supabaseClient
+            .from("product_categories")
+            .select("id, name, parent_id, sort_order")
+            .eq("is_active", true)
+            .order("sort_order", { ascending: true });
+          if (categoryResult.error) throw categoryResult.error;
+          activeCategories = Array.isArray(categoryResult.data) ? categoryResult.data : [];
+        } catch (categoryError) {
+          activeCategories = [];
+          console.warn("FrostTech category metadata unavailable:", categoryError);
+        }
+
         loadCategories();
+        loadSubcategories();
         filterCatalogue();
 
       } catch (error) {
@@ -900,11 +922,15 @@ function formatSellingPrice(value) {
     }
 
     function loadCategories() {
+      const databaseCategories = activeCategories
+        .filter(category => !category.parent_id)
+        .map(category => category.name);
       const actualCategories = allProducts
         .map(product => product.category)
         .filter(category => typeof category === "string" && category.trim());
 
       const categories = [...new Set([
+        ...databaseCategories,
         ...CATEGORY_SHORTCUTS,
         ...actualCategories
       ])].sort((a, b) => a.localeCompare(b));
@@ -926,6 +952,38 @@ function formatSellingPrice(value) {
 
       if (categories.includes(previousValue)) {
         categorySelect.value = previousValue;
+      }
+    }
+
+    function loadSubcategories() {
+      const previousValue = subcategorySelect.value;
+      const selectedCategory = activeCategories.find(category =>
+        !category.parent_id &&
+        normalize(category.name) === normalize(categorySelect.value)
+      );
+
+      subcategorySelect.replaceChildren();
+      const allOption = document.createElement("option");
+      allOption.value = "";
+      allOption.textContent = "All Subcategories";
+      subcategorySelect.appendChild(allOption);
+
+      const subcategories = selectedCategory
+        ? activeCategories
+            .filter(category => category.parent_id === selectedCategory.id)
+            .sort((a, b) => a.sort_order - b.sort_order)
+        : [];
+
+      subcategories.forEach(category => {
+        const option = document.createElement("option");
+        option.value = category.id;
+        option.textContent = category.name;
+        subcategorySelect.appendChild(option);
+      });
+
+      subcategorySelect.disabled = subcategories.length === 0;
+      if (subcategories.some(category => category.id === previousValue)) {
+        subcategorySelect.value = previousValue;
       }
     }
 
@@ -1045,10 +1103,11 @@ function formatSellingPrice(value) {
       const sorted = [...products];
       const sortBy = sortSelect.value;
 
-      if (sortBy === "name-asc") {
-        sorted.sort((a, b) =>
-          String(a.name || "").localeCompare(String(b.name || ""))
-        );
+      if (sortBy === "name-asc" || sortBy === "name-desc") {
+        sorted.sort((a, b) => {
+          const comparison = String(a.name || "").localeCompare(String(b.name || ""));
+          return sortBy === "name-desc" ? -comparison : comparison;
+        });
       } else {
         sorted.sort((a, b) =>
           String(b.created_at || "").localeCompare(String(a.created_at || ""))
@@ -1115,29 +1174,34 @@ function formatSellingPrice(value) {
 
     function filterCatalogue() {
       const term = normalize(searchInput.value);
+      const searchTerms = term.split(" ").filter(Boolean);
       const selectedCategory = categorySelect.value;
+      const selectedSubcategory = subcategorySelect.value;
 
       const filtered = allProducts.filter(product => {
-        const searchableText = [
-          product.name,
-          product.category,
-          product.brand,
-          product.model,
-          product.description
-        ].filter(Boolean).join(" ");
+        const categoryName = product.category ||
+          activeCategories.find(category => category.id === product.category_id)?.name;
+        const subcategoryName = activeCategories
+          .find(category => category.id === product.subcategory_id)?.name;
+        const searchableText = normalize([
+          product.name, categoryName, subcategoryName, product.brand,
+          product.model, product.description
+        ].filter(Boolean).join(" "));
 
-        const matchesSearch = normalize(searchableText).includes(term);
-
+        const matchesSearch = searchTerms.every(word => searchableText.includes(word));
         const matchesCategory =
           !selectedCategory ||
-          normalize(product.category) === normalize(selectedCategory);
+          normalize(categoryName) === normalize(selectedCategory);
+        const matchesSubcategory =
+          !selectedSubcategory || product.subcategory_id === selectedSubcategory;
 
-        return matchesSearch && matchesCategory;
+        return matchesSearch && matchesCategory && matchesSubcategory;
       });
 
       clearButton.classList.toggle(
         "visible",
-        Boolean(term || selectedCategory || sortSelect.value !== "newest")
+        Boolean(term || selectedCategory || selectedSubcategory ||
+          sortSelect.value !== "newest")
       );
 
       updateCategoryShortcuts();
@@ -1148,12 +1212,18 @@ function formatSellingPrice(value) {
     function clearFilters() {
       searchInput.value = "";
       categorySelect.value = "";
+      loadSubcategories();
+      subcategorySelect.value = "";
       sortSelect.value = "newest";
       filterCatalogue();
     }
 
     searchInput.addEventListener("input", filterCatalogue);
-    categorySelect.addEventListener("change", filterCatalogue);
+    categorySelect.addEventListener("change", () => {
+      loadSubcategories();
+      filterCatalogue();
+    });
+    subcategorySelect.addEventListener("change", filterCatalogue);
     sortSelect.addEventListener("change", filterCatalogue);
     clearButton.addEventListener("click", clearFilters);
 
