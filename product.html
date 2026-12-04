@@ -539,24 +539,24 @@ async function loadProduct() {
       );
     }
 
-    const { data: product, error } = await supabaseClient
-      .from("products")
-      .select(
-        "id, name, category, brand, model, description, image_url"
-      )
-      .eq("id", productId)
-      .eq("is_active", true)
-      .maybeSingle();
+    const { data: publicProducts, error } = await supabaseClient.rpc(
+      "catalogue_public_list_products"
+    );
 
     if (error) {
       console.error(
-        "FrostTech product database error:",
+        "FrostTech public catalogue error:",
         error.message,
         error.code
       );
 
       throw new Error("PRODUCT_LOOKUP_FAILED");
     }
+
+    const product = (Array.isArray(publicProducts) ? publicProducts : [])
+      .find(item => item.id === productId);
+
+
 
     if (!product) {
       showMessage(
