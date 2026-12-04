@@ -2780,12 +2780,6 @@
           const description = document.createElement("p");
           description.textContent = ad.description || "";
           copy.append(badge,title,description);
-          if (ad.advertised_price !== null && ad.advertised_price !== undefined) {
-            const price = document.createElement("div");
-            price.className = "ft-ad-price";
-            price.textContent = "₦" + Number(ad.advertised_price).toLocaleString("en-NG");
-            copy.appendChild(price);
-          }
           card.appendChild(copy);
           return card;
         };
