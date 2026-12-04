@@ -2569,20 +2569,6 @@
       `;
     }
 
-function formatSellingPrice(value) {
-  if (value === null || value === undefined || value === "") {
-    return "Price on request";
-  }
-  const amount = Number(value);
-  if (!Number.isFinite(amount) || amount < 0) {
-    return "Price on request";
-  }
-  return "₦" + amount.toLocaleString("en-NG", {
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 2
-  });
-}
-
     function renderProducts(products) {
       productGrid.innerHTML = "";
 
@@ -2604,7 +2590,7 @@ function formatSellingPrice(value) {
           product.description ||
           "Contact FrostTech for product details and availability."
         );
-        const price = escapeHTML(formatSellingPrice(product.selling_price));
+        const price = "Price on request";
 
         const productUrl =
           "product.html?id=" + encodeURIComponent(product.id);
