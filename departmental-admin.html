@@ -175,6 +175,11 @@ th { background:#edf3f8; }
     color:#647789;
     font-size:12px;
 }
+
+.ops-overview-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:14px}
+.ops-overview-metric{background:#f3f7fb;border:1px solid #e0e8f0;border-radius:8px;padding:13px}
+.ops-overview-metric span{display:block;color:#536779;font-size:12px;font-weight:bold}
+.ops-overview-metric strong{display:block;color:#063b70;font-size:25px;margin-top:7px}
 </style>
 </head>
 <body>
@@ -229,6 +234,20 @@ th { background:#edf3f8; }
 </section>
 
 <div id="operationsDashboard" class="hidden">
+
+    <section class="card" aria-labelledby="opsOverviewHeading">
+        <h2 id="opsOverviewHeading">Operations Command Centre Overview</h2>
+        <p class="readonly-label">Live counts from the operational registers below. These figures do not represent financial reconciliation or supplier-cost information.</p>
+        <div class="ops-overview-grid" aria-live="polite">
+            <div class="ops-overview-metric"><span>Customer Requests</span><strong id="opsCountRequests">—</strong></div>
+            <div class="ops-overview-metric"><span>Quotations</span><strong id="opsCountQuotations">—</strong></div>
+            <div class="ops-overview-metric"><span>Orders</span><strong id="opsCountOrders">—</strong></div>
+            <div class="ops-overview-metric"><span>Order Items</span><strong id="opsCountOrderItems">—</strong></div>
+            <div class="ops-overview-metric"><span>Deliveries</span><strong id="opsCountDeliveries">—</strong></div>
+        </div>
+    </section>
+
+    
 
     <section class="card">
         <h2>Customer Matters</h2>
@@ -418,6 +437,22 @@ function deny(message) {
     statusBox.classList.add("error");
     document.getElementById("pageTitle").textContent =
         "Access not available";
+}
+
+const operationsData = {requests:[],quotations:[],orders:[],orderItems:[],deliveries:[]};
+
+function updateOperationsOverview() {
+    const values = [
+        ["opsCountRequests",operationsData.requests.length],
+        ["opsCountQuotations",operationsData.quotations.length],
+        ["opsCountOrders",operationsData.orders.length],
+        ["opsCountOrderItems",operationsData.orderItems.length],
+        ["opsCountDeliveries",operationsData.deliveries.length]
+    ];
+    values.forEach(([id,value]) => {
+        const element = document.getElementById(id);
+        if (element) element.textContent = value.toLocaleString();
+    });
 }
 
 function normaliseRows(data) {
@@ -1251,6 +1286,8 @@ async function loadModule(moduleName) {
         }
 
         const rows = normaliseRows(data);
+        operationsData[moduleName] = rows;
+        updateOperationsOverview();
         if (moduleName === "orders") {
     orderRows = rows;
 }
