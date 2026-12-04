@@ -2637,14 +2637,11 @@ async function loadProducts() {
     showMessage("productMessage", "Loading products...", "info");
 
     try {
-        const { data, error } = await db
-            .from("products")
-            .select("id, name, category, category_id, subcategory_id, brand, model, description, sku, unit, selling_price, stock_quantity, min_stock_level, image_url, is_active, created_at, updated_at")
-            .order("created_at", { ascending: false });
+        const { data, error } = await db.rpc("catalogue_list_products");
 
         if (error) throw error;
 
-        currentProducts = data || [];
+        currentProducts = Array.isArray(data) ? data : [];
 
         renderProducts();
 
