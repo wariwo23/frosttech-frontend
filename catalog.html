@@ -877,17 +877,13 @@ function formatSellingPrice(value) {
 
         await loadActiveAdvertisements();
 
-        const { data, error } = await supabaseClient
-          .from("products")
-          .select(
-            "id, name, category, category_id, subcategory_id, brand, model, description, image_url, created_at"
-          )
-          .eq("is_active", true)
-          .order("created_at", { ascending: false });
+        const { data, error } = await supabaseClient.rpc(
+          "catalogue_public_list_products"
+        );
 
         if (error) {
           throw new Error(
-            "Database error: " + error.message +
+            "Public catalogue feed error: " + error.message +
             " | Code: " + (error.code || "not provided")
           );
         }
