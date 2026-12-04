@@ -571,6 +571,7 @@
       <nav aria-label="Main navigation">
         <a href="index.html">Home</a>
         <a href="catalog.html" aria-current="page">Catalogue</a>
+        <a href="services.html">HVAC Services</a>
         <a href="quote_requests.html">Request Quote</a>
       </nav>
     </div>
@@ -1226,6 +1227,10 @@ function formatSellingPrice(value) {
     document.querySelectorAll(".category-shortcut").forEach(button => {
       button.addEventListener("click", () => {
         const requestedCategory = button.dataset.category;
+        if (normalize(requestedCategory) === "hvac services") {
+          window.location.href = "services.html";
+          return;
+        }
 
         const exists = [...categorySelect.options].some(
           option => normalize(option.value) === normalize(requestedCategory)
