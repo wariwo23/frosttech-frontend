@@ -103,7 +103,7 @@ async function initialise(){
   if(pe||!profile||profile.is_active!==true)throw new Error("Administrator profile could not be verified.");
   const {data:role,error:re}=await db.rpc("admin_get_my_role");
   if(re||!["super_admin","operations_admin"].includes(role))throw new Error("Only Super Administrator or Operations Administrator can prepare independent quotations.");
-  const {data:list,error:le}=await db.from("products").select("id,name,category,unit,selling_price").eq("is_active",true).order("name");
+  const {data:list,error:le}=await db.rpc("admin_list_independent_quotation_products");
   if(le)throw le;products=list||[];
   $("workspace").classList.remove("hidden");
   $("draftListCard").classList.remove("hidden");
