@@ -542,7 +542,7 @@ async function loadProduct() {
     const { data: product, error } = await supabaseClient
       .from("products")
       .select(
-        "id, name, category, brand, model, description, image_url, selling_price"
+        "id, name, category, brand, model, description, image_url"
       )
       .eq("id", productId)
       .eq("is_active", true)
@@ -586,7 +586,7 @@ async function loadProduct() {
       details.join(" | ");
 
     document.getElementById("product-price").textContent =
-      formatSellingPrice(product.selling_price);
+      "Price on request";
 
     document.getElementById("product-description").textContent =
       product.description ||
