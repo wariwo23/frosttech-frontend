@@ -1,5 +1,6 @@
--- Enforce supplier and pricing readiness when an inactive catalogue product is activated.
+-- Enforce supplier and pricing readiness when an inactive physical catalogue product is activated.
 -- Existing active catalogue products are not retroactively changed.
+-- HVAC Services entries follow the service workflow and are exempt.
 CREATE OR REPLACE FUNCTION public.catalogue_set_product_active(
   p_product_id uuid,
   p_is_active boolean
@@ -13,6 +14,7 @@ DECLARE
   v_old_active boolean;
   v_supplier_id uuid;
   v_selling_price numeric;
+  v_category text;
 BEGIN
   IF auth.uid() IS NULL
      OR NOT public.admin_has_permission('products.manage') THEN
@@ -23,8 +25,8 @@ BEGIN
     RAISE EXCEPTION 'A product and active status are required';
   END IF;
 
-  SELECT p.is_active, p.supplier_id, p.selling_price
-    INTO v_old_active, v_supplier_id, v_selling_price
+  SELECT p.is_active, p.supplier_id, p.selling_price, p.category
+    INTO v_old_active, v_supplier_id, v_selling_price, v_category
   FROM public.products p
   WHERE p.id = p_product_id
   FOR UPDATE;
@@ -33,7 +35,8 @@ BEGIN
     RAISE EXCEPTION 'Product not found';
   END IF;
 
-  IF v_old_active IS FALSE AND p_is_active IS TRUE THEN
+  IF v_old_active IS FALSE AND p_is_active IS TRUE
+     AND v_category IS DISTINCT FROM 'HVAC Services' THEN
     IF v_selling_price IS NULL OR v_selling_price <= 0 THEN
       RAISE EXCEPTION 'Activation blocked: set a positive customer selling price first';
     END IF;
@@ -79,7 +82,8 @@ BEGIN
       'previous_is_active', v_old_active,
       'new_is_active', p_is_active,
       'activation_readiness_enforced',
-        (v_old_active IS FALSE AND p_is_active IS TRUE)
+        (v_old_active IS FALSE AND p_is_active IS TRUE
+         AND v_category IS DISTINCT FROM 'HVAC Services')
     )
   );
 
