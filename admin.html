@@ -1417,14 +1417,16 @@ footer {
     <label for="productName">Product Name *</label>
     <input id="productName" required placeholder="LG 1.5HP Split Air Conditioner">
 
-    <label for="productCategory">Category</label>
-    <select id="productCategory">
-        <option value="">Select category</option>
-        <option>Air Conditioners</option>
-        <option>Refrigeration Parts</option>
-        <option>HVAC Accessories</option>
-        <option>HVAC Services</option>
+    <label for="productCategory">Product Category *</label>
+    <select id="productCategory" required>
+        <option value="">Loading approved categories…</option>
     </select>
+
+    <label for="productSubcategory">Product Subcategory</label>
+    <select id="productSubcategory" disabled>
+        <option value="">Select category first</option>
+    </select>
+    <small>Choose a top-level category and, where applicable, its matching subcategory. Classification is controlled by the production category register.</small>
 
     <label for="productBrand">Brand</label>
     <input id="productBrand" placeholder="LG">
@@ -1722,6 +1724,7 @@ let currentRequests = [];
 let currentSuppliers = [];
 let currentSupplierQuotes = [];
 let currentProducts = [];
+let productCategories = [];
 let currentDirectQuotes = [];
 let currentDirectQuoteRecords = [];
 
@@ -2591,15 +2594,52 @@ if ($("advertiserRows")) {
    PRODUCT MANAGEMENT
    ========================================================= */
 
+async function loadProductCategories() {
+    await requireAdmin();
+    const { data, error } = await db
+        .from("product_categories")
+        .select("id, name, parent_id, description, sort_order")
+        .eq("is_active", true)
+        .order("sort_order", { ascending: true })
+        .order("name", { ascending: true });
+    if (error) throw error;
+    productCategories = data || [];
+    const categorySelect = $("productCategory");
+    if (categorySelect) {
+        const parents = productCategories.filter(item => !item.parent_id);
+        categorySelect.innerHTML = '<option value="">Select category</option>' +
+            parents.map(item => '<option value="' + escapeHtml(item.id) + '">' +
+                escapeHtml(item.name) + '</option>').join("");
+    }
+    populateProductSubcategories();
+}
+
+function populateProductSubcategories(selectedId = "") {
+    const categoryId = $("productCategory")?.value || "";
+    const subcategorySelect = $("productSubcategory");
+    if (!subcategorySelect) return;
+    const children = productCategories.filter(item => item.parent_id === categoryId);
+    subcategorySelect.innerHTML = '<option value="">No subcategory selected</option>' +
+        children.map(item => '<option value="' + escapeHtml(item.id) + '">' +
+            escapeHtml(item.name) + '</option>').join("");
+    subcategorySelect.disabled = !categoryId || children.length === 0;
+    if (selectedId && children.some(item => item.id === selectedId)) {
+        subcategorySelect.value = selectedId;
+    }
+}
+
+$("productCategory")?.addEventListener("change", () => populateProductSubcategories());
+
 async function loadProducts() {
     await requireAdmin();
+    await loadProductCategories();
 
     showMessage("productMessage", "Loading products...", "info");
 
     try {
         const { data, error } = await db
             .from("products")
-            .select("id, name, category, brand, model, description, sku, unit, selling_price, stock_quantity, min_stock_level, image_url, is_active, created_at, updated_at")
+            .select("id, name, category, category_id, subcategory_id, brand, model, description, sku, unit, selling_price, stock_quantity, min_stock_level, image_url, is_active, created_at, updated_at")
             .order("created_at", { ascending: false });
 
         if (error) throw error;
@@ -2727,7 +2767,8 @@ function editProduct(id) {
 
     $("productId").value = product.id;
     $("productName").value = product.name || "";
-    $("productCategory").value = product.category || "";
+    $("productCategory").value = product.category_id || "";
+    populateProductSubcategories(product.subcategory_id || "");
     $("productBrand").value = product.brand || "";
     $("productModel").value = product.model || "";
     $("productSku").value = product.sku || "";
@@ -2754,6 +2795,7 @@ function resetProductForm() {
     $("productId").value = "";
     $("productName").value = "";
     $("productCategory").value = "";
+    populateProductSubcategories();
     $("productBrand").value = "";
     $("productModel").value = "";
     $("productSku").value = "";
@@ -2781,9 +2823,12 @@ async function saveProduct(event) {
     const existing = currentProducts.find((item) => item.id === productId);
 
     const name = $("productName").value.trim();
-    const category = $("productCategory").value.trim();
+    const categoryId = $("productCategory").value;
+    const selectedCategory = productCategories.find(item => item.id === categoryId && !item.parent_id);
+    const category = selectedCategory?.name || "";
+    const subcategoryId = $("productSubcategory").value || null;
 
-    if (!name || !category) {
+    if (!name || !categoryId || !category) {
         showMessage(
             "productMessage",
             "Product name and category are required.",
@@ -2823,6 +2868,7 @@ async function saveProduct(event) {
     };
 
     const button = $("saveProductBtn");
+    let savedProductId = productId;
     setButtonLoading(button, true, "Saving product...");
 
     try {
@@ -2940,7 +2986,18 @@ async function saveProduct(event) {
             );
             if (createError) throw createError;
             if (!createdProductId) throw new Error("Product creation did not return a product ID.");
+            savedProductId = createdProductId;
         }
+
+        const { error: classificationError } = await db.rpc(
+            "catalogue_set_product_classification",
+            {
+                p_product_id: savedProductId,
+                p_category_id: categoryId,
+                p_subcategory_id: subcategoryId
+            }
+        );
+        if (classificationError) throw classificationError;
 
         await loadProducts();
         resetProductForm();
@@ -6318,8 +6375,8 @@ window.renderProducts = function renderProducts() {
     const container = $("productList");
     if (!container) return;
     if (!currentProducts.length) { container.innerHTML = "<p>No products found.</p>"; return; }
-    const rows = currentProducts.map((p) => `<tr><td>${escapeHtml(p.name || "")}</td><td>${escapeHtml(p.category || "")}</td><td>${escapeHtml(p.brand || "Not specified")}</td><td>${Number(p.selling_price) > 0 ? money(p.selling_price) : "Not yet priced"}</td><td>${escapeHtml(p.stock_quantity ?? 0)}</td><td>${p.is_active ? badge("active") : badge("inactive")}</td><td><div class="record-actions">${ftViewRecord("product", p.id)}<button type="button" class="edit-product" data-id="${escapeHtml(p.id)}">Edit Product</button><button type="button" class="toggle-product" data-id="${escapeHtml(p.id)}" data-active="${p.is_active ? "true" : "false"}">${p.is_active ? "Deactivate" : "Activate"}</button></div></td></tr>`);
-    container.innerHTML = ftAdminTable(["Product", "Category", "Brand", "Selling Price", "Stock", "Visibility", "Actions"], rows);
+    const rows = currentProducts.map((p) => `<tr><td>${escapeHtml(p.name || "")}</td><td>${escapeHtml(p.category || "")}</td><td>${escapeHtml(productCategories.find(item => item.id === p.subcategory_id)?.name || "—")}</td><td>${escapeHtml(p.brand || "Not specified")}</td><td>${Number(p.selling_price) > 0 ? money(p.selling_price) : "Not yet priced"}</td><td>${escapeHtml(p.stock_quantity ?? 0)}</td><td>${p.is_active ? badge("active") : badge("inactive")}</td><td><div class="record-actions">${ftViewRecord("product", p.id)}<button type="button" class="edit-product" data-id="${escapeHtml(p.id)}">Edit Product</button><button type="button" class="toggle-product" data-id="${escapeHtml(p.id)}" data-active="${p.is_active ? "true" : "false"}">${p.is_active ? "Deactivate" : "Activate"}</button></div></td></tr>`);
+    container.innerHTML = ftAdminTable(["Product", "Category", "Subcategory", "Brand", "Selling Price", "Stock", "Visibility", "Actions"], rows);
 };
 
 window.renderCustomerRequests = function renderCustomerRequests() {
