@@ -75,6 +75,25 @@
       object-fit: contain;
     }
 
+    .product-image-placeholder {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 24px;
+      text-align: center;
+      color: #526b7e;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    .product-image-placeholder .symbol {
+      color: #075985;
+      font-size: 64px;
+      line-height: 1;
+    }
+
     .product-information {
       min-width: 0;
     }
@@ -452,14 +471,29 @@ function displayProductImage(product) {
   const imageBox = document.getElementById("product-image-box");
 
   imageBox.replaceChildren();
-  imageBox.setAttribute("aria-label", "Product image");
+  imageBox.setAttribute("role", "img");
+
+  function showPlaceholder(message) {
+    imageBox.replaceChildren();
+    imageBox.setAttribute("aria-label", message);
+
+    const placeholder = document.createElement("div");
+    placeholder.className = "product-image-placeholder";
+
+    const symbol = document.createElement("span");
+    symbol.className = "symbol";
+    symbol.setAttribute("aria-hidden", "true");
+    symbol.textContent = "❄";
+
+    const caption = document.createElement("span");
+    caption.textContent = message;
+
+    placeholder.append(symbol, caption);
+    imageBox.appendChild(placeholder);
+  }
 
   if (!product.image_url) {
-    imageBox.textContent = "❄";
-    imageBox.setAttribute(
-      "aria-label",
-      "No product image available"
-    );
+    showPlaceholder("Product image coming soon");
     return;
   }
 
@@ -471,12 +505,7 @@ function displayProductImage(product) {
   image.decoding = "async";
 
   image.onerror = function () {
-    imageBox.replaceChildren();
-    imageBox.textContent = "❄";
-    imageBox.setAttribute(
-      "aria-label",
-      "Product image unavailable"
-    );
+    showPlaceholder("Product image unavailable");
   };
 
   imageBox.appendChild(image);
