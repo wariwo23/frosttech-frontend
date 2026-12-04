@@ -25,6 +25,7 @@ button:disabled{opacity:.55;cursor:wait}.secondary{background:#536779}
 .hidden{display:none!important}.stat{border:1px solid var(--line);border-radius:8px;padding:12px;background:#f8fbff}
 .stat strong{display:block;font-size:22px;color:var(--navy);margin-top:4px}
 @media(max-width:560px){main{padding:9px}.card{padding:12px}header h1{font-size:19px}}
+@media print{body *{visibility:hidden!important}#serviceRequestsSection,#serviceRequestsSection *{visibility:visible!important}#serviceRequestsSection{position:absolute;left:0;top:0;width:100%;border:0;margin:0;padding:0}#serviceRequestsSection .no-print{display:none!important}#serviceRequestsSection table{font-size:9pt;min-width:0}#serviceRequestsSection th,#serviceRequestsSection td{padding:5px}}
 </style>
 </head>
 <body>
@@ -51,6 +52,7 @@ button:disabled{opacity:.55;cursor:wait}.secondary{background:#536779}
 <button id="createButton" type="button">Create Customer Case</button>
 </section>
 <section class="card"><h2>Customer-support cases</h2><button id="refreshButton" class="secondary" type="button">Refresh cases</button><p id="caseStatus" class="muted">Loading cases…</p><div id="cases"></div></section>
+<section class="card" id="serviceRequestsSection"><div class="case-head"><h2>HVAC Service Enquiries Register</h2><div class="no-print"><button id="refreshServiceRequests" class="secondary" type="button">Refresh enquiries</button> <button id="printServiceRequests" type="button">Print Register</button></div></div><p class="muted">Read-only view of public HVAC service enquiries submitted through the customer-facing Services page. Records remain subject to the existing service-request access policies. Enquiries are not appointment confirmations.</p><p id="serviceRequestsStatus" class="message" role="status">Loading service enquiries…</p><div class="table-wrap" id="serviceRequestsTable"></div></section>
 </div>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -94,6 +96,29 @@ async function loadCases(){
  });
  setStatus("caseStatus",cases.length+" case(s) loaded.");
 }
+async function loadServiceRequests(){
+ setStatus("serviceRequestsStatus","Loading HVAC service enquiries…");
+ const root=$("serviceRequestsTable");root.replaceChildren();
+ const fields="id,service_reference,guest_name,guest_email,guest_phone,service_category,equipment_description,equipment_location,issue_description,priority,status,preferred_service_date,scheduled_service_at,created_at";
+ const {data,error}=await db.from("ft_crm_service_requests").select(fields).order("created_at",{ascending:false}).limit(200);
+ if(error){setStatus("serviceRequestsStatus",error.message||"Could not load service enquiries.","error");return;}
+ const rows=data||[];
+ if(!rows.length){root.append(make("p","No HVAC service enquiries have been recorded yet.","muted"));setStatus("serviceRequestsStatus","0 service enquiries loaded.");return;}
+ const wrap=make("div",null,"table-wrap");const table=document.createElement("table");table.style.minWidth="1050px";
+ const head=document.createElement("thead"),hr=document.createElement("tr");
+ ["Reference","Received","Customer","Contact","Service","Equipment / Location","Requirement","Preferred date","Status","Priority"].forEach(label=>hr.append(make("th",label)));
+ head.append(hr);table.append(head);const body=document.createElement("tbody");
+ rows.forEach(r=>{
+  const tr=document.createElement("tr");
+  const contact=[r.guest_phone,r.guest_email].filter(Boolean).join(" / ")||"—";
+  const equipment=[r.equipment_description,r.equipment_location].filter(Boolean).join(" · ")||"—";
+  const vals=[r.service_reference,date(r.created_at),r.guest_name||"—",contact,r.service_category,equipment,r.issue_description,r.preferred_service_date||"—",r.status,r.priority];
+  vals.forEach(v=>tr.append(make("td",String(v??"—"))));body.append(tr);
+ });
+ table.append(body);wrap.append(table);root.append(wrap);
+ setStatus("serviceRequestsStatus",rows.length+" service enquiry record(s) loaded. Newest first; display limited to 200 records.");
+}
+
 async function loadNotes(id,container){
  container.textContent="Loading internal notes…";
  const {data,error}=await db.rpc("ft_ops_list_customer_support_internal_notes",{p_case_id:id});
@@ -125,9 +150,9 @@ async function start(){
  $("identity").classList.remove("hidden");$("workspace").classList.remove("hidden");$("heading").textContent="Operations & Customer Matters";setStatus("status",preview?"Super Administrator access verified. Read-only preview mode.":"Operations administrator access verified.","success");
  $("mode").textContent=preview?"Read-only preview. No case records can be created or changed.":"Operations access is limited to customer-support and CRM permissions. Customer identity due-diligence records remain outside this workspace.";
  if(preview){$("createCard").classList.add("hidden");}
- $("createButton").disabled=preview;await loadCases();
+ $("createButton").disabled=preview;await loadCases();await loadServiceRequests();
  }catch(e){$("heading").textContent="Access not available";setStatus("status",e.message||"Could not verify access.","error");}
 }
-$("createButton").addEventListener("click",createCase);$("refreshButton").addEventListener("click",loadCases);start();
+$("createButton").addEventListener("click",createCase);$("refreshButton").addEventListener("click",loadCases);$("refreshServiceRequests").addEventListener("click",loadServiceRequests);$("printServiceRequests").addEventListener("click",()=>window.print());start();
 </script>
 </body></html>
