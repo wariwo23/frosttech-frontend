@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stock Balances &amp; Movements | FrostTech</title>
+<style>
+:root{--navy:#063b70;--blue:#0879c9;--bg:#f3f6fa;--line:#dce3eb}
+*{box-sizing:border-box}body{margin:0;font:15px Arial,sans-serif;background:var(--bg);color:#172333}
+header{background:var(--navy);color:#fff;padding:18px}header h1{margin:0 0 6px;font-size:22px}
+main{width:100%;max-width:1400px;margin:0 auto;padding:16px}
+.card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:18px;margin:14px 0}
+.message{padding:12px;border-radius:6px;background:#e8f3ff;color:#06477c;overflow-wrap:anywhere}
+.error{background:#ffebee;color:#a11919}.success{background:#e7f6ec;color:#176534}
+button,.link-button{display:inline-block;background:var(--blue);color:#fff;border:0;border-radius:6px;padding:10px 14px;font-weight:bold;text-decoration:none;cursor:pointer;margin:3px}
+.secondary{background:#536779}button:disabled{opacity:.6}
+.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.metric{background:#f4f8fc;border:1px solid var(--line);border-radius:8px;padding:14px}
+.metric span{display:block;color:#536779;font-size:12px;font-weight:bold}.metric strong{display:block;color:var(--navy);font-size:26px;margin-top:7px}
+.table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;margin-top:12px}
+table{border-collapse:collapse;width:100%;min-width:760px;font-size:13px}
+th,td{border:1px solid var(--line);padding:9px;text-align:left;vertical-align:top;overflow-wrap:anywhere}th{background:#edf3f8}
+.muted{color:#627487;font-size:13px}.empty{padding:12px;background:#f7fafc;border-radius:6px;color:#526477}
+.section-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.hidden{display:none!important}
+@media print{body{background:#fff}header{background:#fff;color:#000;border-bottom:1px solid #999}main{max-width:none;padding:0}.no-print,button{display:none!important}.card{break-inside:avoid;box-shadow:none}}
+</style>
+</head>
+<body>
+<header><h1>FrostTech HVAC &amp; Refrigeration Ltd</h1><div>Stock Balances &amp; Stock Movements Register</div></header>
+<main>
+<section class="card">
+<h2 id="heading">Verifying Super Administrator access</h2>
+<p id="status" class="message" role="status">Please wait…</p>
+<div id="controls" class="hidden">
+<p>Signed in: <strong id="email"></strong> · <strong>Super Administrator — read-only oversight</strong></p>
+<button id="refresh" type="button">Refresh Registers</button>
+<button id="print" class="secondary" type="button">Print Stock Report</button>
+<a class="link-button secondary" href="departmental-admin.html">Back to Operations</a>
+</div>
+</section>
+<section class="card">
+<h2>Current Inventory Operating Model</h2>
+<p class="message"><strong>No physical warehouse currently exists.</strong> Warehouse management is deferred until FrostTech establishes a real stock location. No warehouse or opening balance has been created.</p>
+<p class="muted">This register reports only posted inventory movements and the balances derived from them. Catalogue stock quantities are separate legacy catalogue fields and are not treated as verified warehouse stock.</p>
+</section>
+<section class="card">
+<h2>Inventory Overview</h2>
+<div class="metrics">
+<div class="metric"><span>Linked Inventory Items</span><strong id="itemCount">—</strong></div>
+<div class="metric"><span>Physical Warehouses</span><strong id="warehouseCount">—</strong></div>
+<div class="metric"><span>Posted Stock Movements</span><strong id="movementCount">—</strong></div>
+<div class="metric"><span>Warehouse Balance Rows</span><strong id="balanceCount">—</strong></div>
+</div>
+</section>
+<section class="card">
+<div class="section-head"><h2>Stock Balances by Item &amp; Warehouse</h2><span class="muted">Derived from posted movements only</span></div>
+<div id="balances" class="empty">Waiting for register data.</div>
+</section>
+<section class="card">
+<div class="section-head"><h2>Stock Movement History</h2><span class="muted">Read-only · Posted and draft records</span></div>
+<div id="movements" class="empty">Waiting for register data.</div>
+</section>
+<section class="card">
+<h2>Future Warehouse Integration</h2>
+<p>When FrostTech establishes a physical storage location, this workspace can be extended to register the verified location, record supported opening stock counts, and manage receipts, issues, transfers, adjustments and approvals. Those functions remain inactive until the operating model and evidence are in place.</p>
+</section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+"use strict";
+const db=window.supabase.createClient("https://nftxptjpgidcsgtaltjn.supabase.co","sb_publishable_9b9QzhXqSJflCKDUc2sQnA_p4f0pblV");
+const $=id=>document.getElementById(id);
+function setStatus(message,type=""){ $("status").textContent=message;$("status").className="message "+type; }
+function node(tag,text){const e=document.createElement(tag);if(text!==undefined)e.textContent=text;return e;}
+function table(headers,rows){const wrap=node("div");wrap.className="table-wrap";const t=node("table"),thead=node("thead"),tr=node("tr");headers.forEach(h=>tr.append(node("th",h)));thead.append(tr);t.append(thead);const body=node("tbody");rows.forEach(row=>{const r=node("tr");row.forEach(v=>r.append(node("td",v===null||v===undefined?"":String(v))));body.append(r);});t.append(body);wrap.append(t);return wrap;}
+function empty(text){const e=node("p",text);e.className="empty";return e;}
+function fmtDate(v){if(!v)return "—";const d=new Date(v);return Number.isNaN(d.getTime())?String(v):d.toLocaleString();}
+let authorised=false;
+async function load(){
+ $("refresh").disabled=true;setStatus("Loading production inventory registers…");
+ try{
+  const [itemsR,warehousesR,movementsR,balancesR]=await Promise.all([
+   db.from("ft_inventory_items").select("id,sku,item_name,category,unit_of_measure,track_inventory,status,catalogue_product_id").order("item_name"),
+   db.from("ft_inventory_warehouses").select("id,warehouse_code,warehouse_name,address,status").order("warehouse_name"),
+   db.from("ft_inventory_stock_movements").select("id,movement_reference,item_id,warehouse_id,movement_type,quantity,movement_date,status,order_reference,recorded_by,approved_by,supporting_document_id").order("movement_date",{ascending:false}).limit(500),
+   db.from("ft_inventory_stock_balances").select("item_id,warehouse_id,quantity_on_hand")
+  ]);
+  for(const r of [itemsR,warehousesR,movementsR,balancesR])if(r.error)throw r.error;
+  const items=itemsR.data||[],warehouses=warehousesR.data||[],movements=movementsR.data||[],balances=balancesR.data||[];
+  const im=new Map(items.map(x=>[x.id,x])),wm=new Map(warehouses.map(x=>[x.id,x]));
+  $("itemCount").textContent=items.length.toLocaleString();
+  $("warehouseCount").textContent=warehouses.length.toLocaleString();
+  $("movementCount").textContent=movements.length.toLocaleString();
+  $("balanceCount").textContent=balances.length.toLocaleString();
+  const balanceRows=balances.map(b=>[im.get(b.item_id)?.item_name||b.item_id,im.get(b.item_id)?.sku||"—",wm.get(b.warehouse_id)?.warehouse_name||b.warehouse_id,Number(b.quantity_on_hand).toLocaleString()]);
+  $("balances").replaceChildren(balanceRows.length?table(["Inventory Item","SKU","Warehouse","Quantity on Hand"],balanceRows):empty("No warehouse balances exist. This is expected while FrostTech has no physical warehouse and no posted stock movements."));
+  const movementRows=movements.map(m=>[m.movement_reference,fmtDate(m.movement_date),im.get(m.item_id)?.item_name||m.item_id,wm.get(m.warehouse_id)?.warehouse_name||m.warehouse_id,m.movement_type,Number(m.quantity).toLocaleString(),m.status,m.order_reference||"—",m.approved_by?"Approved":"Not approved"]);
+  $("movements").replaceChildren(movementRows.length?table(["Reference","Date","Item","Warehouse","Movement Type","Quantity","Status","Order Reference","Approval"],movementRows):empty("No stock movements have been recorded."));
+  setStatus("Production registers loaded successfully. No warehouse or stock movement records were created or changed.","success");
+ }catch(e){console.error(e);setStatus(e.message||"Unable to load inventory registers. Check the existing inventory read permissions.","error");}
+ finally{$("refresh").disabled=false;}
+}
+async function start(){
+ try{
+  const {data:userData,error:userError}=await db.auth.getUser();if(userError||!userData.user){setStatus("Please sign in through the FrostTech administrator portal.","error");return;}
+  const {data:role,error}=await db.rpc("admin_get_my_role");if(error)throw error;
+  if(role!=="super_admin"){setStatus("Access denied. This register is restricted to Super Administrator read-only oversight.","error");return;}
+  authorised=true;$("heading").textContent="Stock Balances & Stock Movements";$("email").textContent=userData.user.email||"Super Administrator";$("controls").classList.remove("hidden");await load();
+ }catch(e){console.error(e);setStatus(e.message||"Administrator access verification failed.","error");}
+}
+$("refresh").addEventListener("click",()=>{if(authorised)load();});
+$("print").addEventListener("click",()=>window.print());
+start();
+</script>
+</body>
+</html>
