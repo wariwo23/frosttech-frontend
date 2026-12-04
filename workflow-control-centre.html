@@ -440,6 +440,38 @@ function cell(row,value){const td=document.createElement("td");td.textContent=va
 function empty(container,message){container.replaceChildren();const p=document.createElement("p");p.className="muted";p.textContent=message;container.appendChild(p)}
 function table(container,headers,rows,render){container.replaceChildren();if(!rows.length){empty(container,"No records are currently available.");return;}const t=document.createElement("table"),thead=document.createElement("thead"),hr=document.createElement("tr");headers.forEach(h=>{const th=document.createElement("th");th.textContent=h;hr.appendChild(th)});thead.appendChild(hr);t.appendChild(thead);const body=document.createElement("tbody");rows.forEach(x=>{const tr=document.createElement("tr");render(tr,x);body.appendChild(tr)});t.appendChild(body);container.appendChild(t)}
 function date(v){if(!v)return"—";const d=new Date(v);return Number.isNaN(d.getTime())?"—":d.toLocaleString()}
+function renderArchiveSnapshot(container,snapshot){
+ container.replaceChildren();
+ const rows=[];
+ const label=value=>String(value).replace(/([a-z0-9])([A-Z])/g,"$1 $2").replace(/[_-]+/g," ").replace(/\\s+/g," ").trim().replace(/\\b\\w/g,char=>char.toUpperCase());
+ const add=(value,path)=>{
+  if(rows.length>=300)return;
+  if(value===null||value===undefined){rows.push([path||"Record detail","—"]);return}
+  if(Array.isArray(value)){
+   if(!value.length){rows.push([path||"Record detail","None recorded"]);return}
+   value.forEach((entry,index)=>add(entry,(path?path+" · ":"")+"Entry "+(index+1)));
+   return;
+  }
+  if(typeof value==="object"){
+   const entries=Object.entries(value);
+   if(!entries.length){rows.push([path||"Record detail","No details recorded"]);return}
+   entries.forEach(([key,entry])=>add(entry,path?path+" · "+label(key):label(key)));
+   return;
+  }
+  rows.push([path||"Record detail",typeof value==="boolean"?(value?"Yes":"No"):String(value)]);
+ };
+ add(snapshot,"");
+ if(!rows.length){const note=document.createElement("p");note.className="muted";note.textContent="No report details are available in this archived record.";container.appendChild(note);return}
+ const table=document.createElement("table");table.className="archive-summary";
+ const head=document.createElement("thead"),headRow=document.createElement("tr");
+ ["Report detail","Recorded information"].forEach(value=>{const th=document.createElement("th");th.textContent=value;headRow.appendChild(th)});
+ head.appendChild(headRow);table.appendChild(head);
+ const body=document.createElement("tbody");
+ rows.forEach(([key,value])=>{const row=document.createElement("tr");const name=document.createElement("th");name.scope="row";name.textContent=key;const cell=document.createElement("td");cell.textContent=value;row.append(name,cell);body.appendChild(row)});
+ table.appendChild(body);container.appendChild(table);
+ if(rows.length>=300){const note=document.createElement("p");note.className="muted";note.textContent="The report is extensive. This view displays the first 300 detail rows.";container.appendChild(note)}
+}
+
 function setStatus(message,type){$("accessStatus").textContent=message;$("accessStatus").className="status"+(type?" "+type:"")}
 async function loadSummary(){
  const {data,error}=await db.from("ft_workflow_monitoring_summary").select("*").order("workflow_name");
@@ -1240,8 +1272,8 @@ async function loadRecipientReports(){
   const item=document.createElement("article");item.className="item";
   const title=document.createElement("strong");title.textContent=r.archive?.archive_reference||"Archived report";
   const meta=document.createElement("p");meta.className="muted";meta.textContent="Received: "+date(r.sent_at)+" · Recipient: "+(r.recipient_email||"signed-in account");
-  const pre=document.createElement("pre");pre.style.whiteSpace="pre-wrap";pre.style.overflowWrap="anywhere";pre.style.background="#f4f6f8";pre.style.padding="12px";pre.style.borderRadius="7px";pre.textContent=JSON.stringify(r.archive?.archive_snapshot??{},null,2);
-  item.append(title,meta,pre);
+  const reportDetails=document.createElement("div");reportDetails.className="archive-report-details";renderArchiveSnapshot(reportDetails,r.archive?.archive_snapshot??{});
+   item.append(title,meta,reportDetails);
   if(r.acknowledgement){
    const done=document.createElement("p");done.className="status success";done.textContent="Receipt acknowledged: "+date(r.acknowledgement.acknowledged_at)+(r.acknowledgement.acknowledgement_note?" · "+r.acknowledgement.acknowledgement_note:"");item.appendChild(done);
   }else{
@@ -1268,8 +1300,8 @@ async function loadRecipientReports(){
   const item=document.createElement("article");item.className="item";
   const title=document.createElement("strong");title.textContent=r.archive?.archive_reference||"Annual exception review";
   const meta=document.createElement("p");meta.className="muted";meta.textContent="Delivery: "+date(r.delivered_at)+" · Provider status: "+(r.delivery_status||"sent");
-  const pre=document.createElement("pre");pre.style.whiteSpace="pre-wrap";pre.style.overflowWrap="anywhere";pre.style.background="#f4f6f8";pre.style.padding="12px";pre.style.borderRadius="7px";pre.textContent=JSON.stringify(r.archive?.archive_snapshot??{},null,2);
-  item.append(title,meta,pre);
+  const reportDetails=document.createElement("div");reportDetails.className="archive-report-details";renderArchiveSnapshot(reportDetails,r.archive?.archive_snapshot??{});
+   item.append(title,meta,reportDetails);
   if(r.acknowledgement){const done=document.createElement("p");done.className="status success";done.textContent="Receipt acknowledged: "+date(r.acknowledgement.acknowledged_at)+(r.acknowledgement.acknowledgement_note?" · "+r.acknowledgement.acknowledgement_note:"");item.appendChild(done)}
   else{
    const note=document.createElement("textarea");note.maxLength=1000;note.rows=2;note.placeholder="Optional receipt note (not an approval)";note.style.width="100%";note.style.margin="8px 0";note.style.padding="10px";note.style.border="1px solid #cbd6e2";note.style.borderRadius="7px";
