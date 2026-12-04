@@ -5,9 +5,18 @@
 <title>Customer Matters | FrostTech</title>
 <style>
 :root{--navy:#063b70;--blue:#0879c9;--bg:#f3f6fa;--line:#dce3eb;--ink:#172333}
-*{box-sizing:border-box}body{margin:0;font-family:Arial,sans-serif;background:var(--bg);color:var(--ink)}
-header{background:var(--navy);color:#fff;padding:18px}header a{color:#fff}main{max-width:1100px;margin:auto;padding:14px}
-.card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:16px;margin:14px 0}
+*{box-sizing:border-box}
+html,body{width:100%;max-width:100%;margin:0}
+body{min-width:320px;font-family:Arial,sans-serif;background:var(--bg);color:var(--ink);overflow-x:hidden}
+header{width:100%;background:var(--navy);color:#fff;padding:18px}header a{color:#fff}
+main{display:block;width:100%;max-width:none;min-width:0;margin:0;padding:clamp(10px,2vw,24px)}
+#workspace{width:100%;max-width:none;min-width:0}
+.card{display:block;width:100%;max-width:none;min-width:0;background:#fff;border:1px solid var(--line);border-radius:10px;padding:16px;margin:14px 0}
+.grid{grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr))}
+.table-wrap{display:block;width:100%;max-width:100%;min-width:0;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
+.table-wrap table{width:max-content;max-width:none;border-collapse:collapse}
+.table-wrap th,.table-wrap td{padding:9px 10px;text-align:left;vertical-align:top;border:1px solid var(--line);overflow-wrap:anywhere}
+.table-wrap th{background:#edf3f8;color:var(--navy);white-space:nowrap}
 h1{font-size:22px;margin:0 0 8px}h2{color:var(--navy);margin-top:0}h3{margin:0 0 8px;color:var(--navy)}
 .muted{color:#586b7d;font-size:13px;line-height:1.5}.message{padding:11px;border-radius:6px;background:#e8f3ff;color:#06477c;line-height:1.45;overflow-wrap:anywhere}
 .error{background:#ffebee;color:#a11919}.success{background:#e8f5ed;color:#17633c}.warning{background:#fff4dc;color:#805000}
@@ -24,7 +33,7 @@ button:disabled{opacity:.55;cursor:wait}.secondary{background:#536779}
 .note{background:#f5f8fb;border-left:3px solid var(--blue);padding:10px;margin:8px 0;border-radius:4px;white-space:pre-wrap;overflow-wrap:anywhere}
 .hidden{display:none!important}.stat{border:1px solid var(--line);border-radius:8px;padding:12px;background:#f8fbff}
 .stat strong{display:block;font-size:22px;color:var(--navy);margin-top:4px}
-@media(max-width:560px){main{padding:9px}.card{padding:12px}header h1{font-size:19px}}
+@media(max-width:560px){main{padding:9px}.card{padding:12px;margin:10px 0}header{padding:14px}header h1{font-size:19px}.grid{grid-template-columns:minmax(0,1fr)}.table-wrap{margin-left:0;margin-right:0}}
 @media print{body *{visibility:hidden!important}#serviceRequestsSection,#serviceRequestsSection *{visibility:visible!important}#serviceRequestsSection{position:absolute;left:0;top:0;width:100%;border:0;margin:0;padding:0}#serviceRequestsSection .no-print{display:none!important}#serviceRequestsSection table{font-size:9pt;min-width:0}#serviceRequestsSection th,#serviceRequestsSection td{padding:5px}}
 </style>
 </head>
