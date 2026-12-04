@@ -794,12 +794,6 @@ function formatSellingPrice(value) {
       const description = document.createElement("p");
       description.textContent = ad.description || "";
       copy.append(tag,title,description);
-      if (ad.advertised_price !== null && ad.advertised_price !== undefined) {
-        const price = document.createElement("div");
-        price.className = "ft-sponsored-price";
-        price.textContent = "₦" + Number(ad.advertised_price).toLocaleString("en-NG");
-        copy.appendChild(price);
-      }
       card.appendChild(copy);
       return card;
     }
@@ -879,7 +873,7 @@ function formatSellingPrice(value) {
         const { data, error } = await supabaseClient
           .from("products")
           .select(
-            "id, name, category, brand, model, description, image_url, selling_price, created_at"
+            "id, name, category, brand, model, description, image_url, created_at"
           )
           .eq("is_active", true)
           .order("created_at", { ascending: false });
@@ -1008,7 +1002,7 @@ function formatSellingPrice(value) {
 
       const price = document.createElement("p");
       price.className = "catalogue-price";
-      price.textContent = formatSellingPrice(product.selling_price);
+      price.textContent = "Price on request";
 
       const details = document.createElement("p");
       details.className = "catalogue-details";
