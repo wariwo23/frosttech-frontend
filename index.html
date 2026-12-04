@@ -922,6 +922,15 @@
       font-weight: 850;
     }
 
+    .product-price {
+      margin-top: 12px;
+      color: var(--blue);
+      font-size: 18px;
+      line-height: 1.35;
+      font-weight: 900;
+      overflow-wrap: anywhere;
+    }
+
     .product-description {
       min-height: 36px;
       margin-top: 7px;
@@ -2560,6 +2569,20 @@
       `;
     }
 
+function formatSellingPrice(value) {
+  if (value === null || value === undefined || value === "") {
+    return "Price on request";
+  }
+  const amount = Number(value);
+  if (!Number.isFinite(amount) || amount < 0) {
+    return "Price on request";
+  }
+  return "₦" + amount.toLocaleString("en-NG", {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2
+  });
+}
+
     function renderProducts(products) {
       productGrid.innerHTML = "";
 
@@ -2581,6 +2604,7 @@
           product.description ||
           "Contact FrostTech for product details and availability."
         );
+        const price = escapeHTML(formatSellingPrice(product.selling_price));
 
         const productUrl =
           "product.html?id=" + encodeURIComponent(product.id);
@@ -2614,6 +2638,8 @@
             <p class="product-description">
               ${brand ? brand + " · " : ""}${description}
             </p>
+
+            <p class="product-price">${price}</p>
 
             <div class="product-divider"></div>
 
@@ -2656,7 +2682,7 @@
         const { data, error } = await window.supabaseClient
           .from("products")
           .select(
-            "id, name, category, brand, model, description, image_url"
+            "id, name, category, brand, model, description, image_url, selling_price"
           )
           .eq("is_active", true)
           .order("created_at", { ascending: false })
