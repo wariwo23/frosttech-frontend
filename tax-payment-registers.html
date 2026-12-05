@@ -51,5 +51,5 @@ async function load(){
   $("workspace").hidden=false;message("Super Administrator access verified. Tax payment registers loaded.","success");
  }catch(e){$("workspace").hidden=true;message(e.message||"Unable to load tax payment registers.","error");}
 }
-$("refresh").addEventListener("click",load);load();
+$("refresh").addEventListener("click",async()=>{const b=$("refresh");b.disabled=true;const label=b.textContent;b.textContent="Refreshing…";try{await load()}finally{b.disabled=false;b.textContent=label}});load();
 </script></body></html>
