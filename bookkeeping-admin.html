@@ -390,7 +390,7 @@ async function load(){
   ]);
   for(const result of [accountResult,periodResult,journalResult,lineResult,expenseResult,incomeResult,receivableResult,receivableReceiptResult,supplierInvoiceResult,payableResult,payablePaymentResult,supplierSettlementResult,supplierSettlementPaymentResult,sourceSettlementResult,sourceDisbursementResult,loanResult,loanAgreementResult,loanRepaymentResult,loanEvidenceResult,capitalResult,shareholdingResult,auditResult,ledgerResult,bankAccountResult,bankTransactionResult,reconciliationResult])if(result.error)throw result.error;
   const accounts=accountResult.data||[],periods=periodResult.data||[],journals=journalResult.data||[],lines=lineResult.data||[],expenses=expenseResult.data||[],incomes=incomeResult.data||[],receivables=receivableResult.data||[],receivableReceipts=receivableReceiptResult.data||[],supplierInvoices=supplierInvoiceResult.data||[],payables=payableResult.data||[],payablePayments=payablePaymentResult.data||[],supplierSettlements=supplierSettlementResult.data||[],supplierSettlementPayments=supplierSettlementPaymentResult.data||[],sourceSupplierSettlements=sourceSettlementResult.data||[],sourceSupplierDisbursements=sourceDisbursementResult.data||[],loans=loanResult.data||[],capital=capitalResult.data||[],shareholdings=shareholdingResult.data||[],audit=auditResult.data||[];generalLedgerCache=ledgerResult.data||[];
-  accountsCache=accounts;periodsCache=periods;await loadPeriodCloseChecklist();journalsCache=journals;linesCache=lines;expensesCache=expenses;incomesCache=incomes;receivablesCache=receivables;receivableReceiptsCache=receivableReceipts;supplierInvoicesCache=supplierInvoices;payablesCache=payables;payablePaymentsCache=payablePayments;supplierSettlementsCache=supplierSettlements;supplierSettlementPaymentsCache=supplierSettlementPayments;sourceSupplierSettlementsCache=sourceSupplierSettlements;sourceSupplierDisbursementsCache=sourceSupplierDisbursements;loansCache=loans;loanAgreementsCache=loanAgreementResult.data||[];loanRepaymentsCache=loanRepaymentResult.data||[];loanEvidenceDocsCache=loanEvidenceResult.data||[];capitalCache=capital;shareholdingsCache=shareholdings;bankAccountsCache=bankAccountResult.data||[];bankTransactionsCache=bankTransactionResult.data||[];bankStatementDocsCache=bankDocumentResult.error?[]:(bankDocumentResult.data||[]);reconciliationsCache=reconciliationResult.data||[];
+  accountsCache=accounts;refreshJournalLineAccountOptions();periodsCache=periods;await loadPeriodCloseChecklist();journalsCache=journals;linesCache=lines;expensesCache=expenses;incomesCache=incomes;receivablesCache=receivables;receivableReceiptsCache=receivableReceipts;supplierInvoicesCache=supplierInvoices;payablesCache=payables;payablePaymentsCache=payablePayments;supplierSettlementsCache=supplierSettlements;supplierSettlementPaymentsCache=supplierSettlementPayments;sourceSupplierSettlementsCache=sourceSupplierSettlements;sourceSupplierDisbursementsCache=sourceSupplierDisbursements;loansCache=loans;loanAgreementsCache=loanAgreementResult.data||[];loanRepaymentsCache=loanRepaymentResult.data||[];loanEvidenceDocsCache=loanEvidenceResult.data||[];capitalCache=capital;shareholdingsCache=shareholdings;bankAccountsCache=bankAccountResult.data||[];bankTransactionsCache=bankTransactionResult.data||[];bankStatementDocsCache=bankDocumentResult.error?[]:(bankDocumentResult.data||[]);reconciliationsCache=reconciliationResult.data||[];
   const previousReviewPeriod=selectedAccountingPeriodId;if(!periods.some(p=>p.id===selectedAccountingPeriodId))selectedAccountingPeriodId=(periods.find(p=>p.status==="open")||periods[0]||{}).id||"";populateReviewPeriodOptions();renderPeriodCloseChecklist();if(activeRole==="super_admin"){await loadPeriodCloseReadiness();await loadPeriodCloseHistory();}if(!reviewPeriodInitialized||previousReviewPeriod!==selectedAccountingPeriodId){applyReviewPeriodFilters();reviewPeriodInitialized=true;}else updateReviewPeriodInfo();
   const active=accounts.filter(a=>a.is_active);
   renderTable($("accounts"),["Code","Account","Type","Status"],active.map(a=>[a.code,a.name,a.account_type,"Active"]),"No active accounts.");
@@ -1329,9 +1329,20 @@ function renderDisbursementRegister(){
   return [x.transaction_date,x.bank?x.bank.bank_name+" · "+x.bank.account_name:"Unknown bank account",x.description,x.reference||"—",money(x.debit),x.classification,x.beneficiary,related,x.journal?"#"+x.journal.entry_number+" · "+x.journal.description:"—",x.matchStatus==="posted"?"MATCHED · POSTED":x.matchStatus==="unposted"?"MATCHED · NOT POSTED":"UNMATCHED"];
  }),"No outgoing bank statement movements match these filters.");
 }
+function populateJournalAccountSelect(select,selectedId=""){
+ select.replaceChildren();const placeholder=el("option","","Select account");placeholder.value="";select.append(placeholder);
+ accountsCache.filter(x=>x.is_active).forEach(x=>{const o=el("option","",x.code+" · "+x.name);o.value=x.id;select.append(o);});
+ if(selectedId&&accountsCache.some(x=>x.id===selectedId&&x.is_active))select.value=selectedId;
+}
+function refreshJournalLineAccountOptions(){
+ $("entryLines").querySelectorAll(".entry-line").forEach(row=>{
+  const select=row.children[0],selectedId=select.value;
+  populateJournalAccountSelect(select,selectedId);
+ });
+}
 function addJournalLine(){
  const r=el("div","entry-line"),a=el("select","field"),d=el("input","field"),cr=el("input","field"),rm=el("button","secondary","Remove");
- a.innerHTML='<option value="">Select account</option>';accountsCache.filter(x=>x.is_active).forEach(x=>{const o=el("option","",x.code+" · "+x.name);o.value=x.id;a.append(o);});
+ populateJournalAccountSelect(a);
  d.type=cr.type="number";d.min=cr.min="0";d.step=cr.step="0.01";d.placeholder="Debit ₦";cr.placeholder="Credit ₦";
  d.addEventListener("input",()=>{if(Number(d.value)>0)cr.value="";updateJournalTotals();});cr.addEventListener("input",()=>{if(Number(cr.value)>0)d.value="";updateJournalTotals();});
  rm.type="button";rm.addEventListener("click",()=>{if($("entryLines").children.length>2){r.remove();updateJournalTotals();}});
