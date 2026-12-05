@@ -132,7 +132,7 @@ async function start(){
  if(preview){$("preview").classList.remove("hidden");$("newProduct").classList.add("hidden");}await load();
  }catch(e){console.error(e);status(e.message||"Access verification failed.","error");}
 }
-$("refresh").addEventListener("click",load);
+$("refresh").addEventListener("click",async()=>{const b=$("refresh"),label=b.textContent;b.disabled=true;b.textContent="Refreshing…";try{await load()}finally{b.disabled=false;b.textContent=label}});
 $("printInventory").addEventListener("click",()=>window.print());
 $("logout").addEventListener("click",async()=>{const {error}=await db.auth.signOut();if(error){status(error.message,"error");return;}location.href="admin.html";});
 start();
