@@ -552,7 +552,7 @@ const { error } = await db.auth.resetPasswordForEmail(email, {
   
   $("returnButton").addEventListener("click", returnToLogin);
   $("logoutButton").addEventListener("click", logoutSupplier);
-  $("refreshButton").addEventListener("click", loadPortalData);
+  $("refreshButton").addEventListener("click",async()=>{const b=$("refreshButton"),label=b.textContent;b.disabled=true;b.textContent="Refreshing…";try{await loadPortalData()}finally{b.disabled=false;b.textContent=label}});
   $("quotationForm").addEventListener("submit", submitQuotation);
   $("alternativeProposalForm").addEventListener("submit", submitAlternativeProposal);
   $("cancelAlternativeButton").addEventListener("click", () => {
