@@ -1330,13 +1330,11 @@ async function refreshAll() {
             results.push(await loadModule(moduleName));
         }
         const failed = results.filter(result => result !== true).length;
-        const summary = document.getElementById("operationsOverviewStatus");
-        if (summary) {
-            summary.textContent = failed
-                ? "Refresh completed with " + failed + " module(s) failing. Review the individual module messages."
-                : "All " + moduleNames.length + " operational registers refreshed successfully.";
-            summary.className = failed ? "message error" : "message success";
-        }
+        statusBox.textContent = failed
+            ? "Refresh completed with " + failed + " module(s) failing. Review the individual module messages."
+            : "All " + moduleNames.length + " operational registers refreshed successfully.";
+        statusBox.classList.toggle("error", failed > 0);
+        statusBox.classList.toggle("success-message", failed === 0);
     } finally {
         button.disabled = false;
         button.textContent = originalLabel;
