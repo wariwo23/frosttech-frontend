@@ -53,7 +53,15 @@ const reject=document.createElement("button");reject.className="reject";reject.t
 box.append(approve,reject);queue.appendChild(box);});
 }
 async function review(id,action,reason){try{const {data,error}=await db.functions.invoke("review-advertisement",{body:{advertisement_id:id,action,reason}});if(error)throw error;if(!data?.success)throw new Error(data?.error||"Review action failed.");say(data.message,"success");load().catch(e=>say("Decision recorded. The review queue could not refresh: "+(e.message||"Please refresh manually."),"success"));return true;}catch(e){say(e.message||"Unable to process review","error");return false;}}
-document.getElementById("refresh").onclick=()=>load().catch(e=>say(e.message,"error"));
+const refreshButton=document.getElementById("refresh");
+refreshButton.onclick=async()=>{
+ closeReview();
+ msg.textContent="";msg.className="message hidden";
+ refreshButton.disabled=true;
+ try{await load();}
+ catch(e){say(e.message||"Unable to refresh the advertising review queue.","error");}
+ finally{refreshButton.disabled=false;}
+};
 load().catch(e=>say(e.message,"error"));
 })();
 </script></body></html>
