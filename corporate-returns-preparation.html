@@ -1173,44 +1173,16 @@ async function linkArchivedCacCertificate(){
  const button=field("linkCacCertificate"), status=field("corporateIdentityLinkStatus");
  if(!corporateIdentityProfileId){status.textContent="Load the corporate identity profile before linking evidence.";return;}
  if(corporateIdentitySupportingDocumentId){status.textContent="A supporting document is already linked. No change made.";return;}
- button.disabled=true;status.textContent="Verifying the archived CAC record and current private file…";
+ button.disabled=true;status.textContent="Requesting protected Super Administrator evidence linkage…";
  try{
-  const {data:doc,error:docError}=await db.from("ft_document_records")
-   .select("id,document_ref,record_status")
-   .eq("document_ref","FT-CSD-A4416A5BF2BA").eq("record_status","active").single();
-  if(docError)throw docError;
-  const {data:link,error:linkError}=await db.from("ft_corporate_statutory_document_links")
-   .select("evidence_category,filing_id").eq("document_id",doc.id).single();
-  if(linkError)throw linkError;
-  if(link.evidence_category!=="corporate_identity"||link.filing_id!==null)throw new Error("The archive record is not an unfiled corporate identity document.");
-  const {data:version,error:versionError}=await db.from("ft_document_versions")
-   .select("id,version_number,bucket_id,object_path,checksum_sha256,is_current")
-   .eq("document_id",doc.id).eq("is_current",true).single();
-  if(versionError)throw versionError;
-  if(version.bucket_id!=="frosttech-corporate-statutory"||!version.object_path||!version.checksum_sha256)throw new Error("The current private CAC evidence version is incomplete.");
-  const {data:signed,error:signedError}=await db.storage.from(version.bucket_id).createSignedUrl(version.object_path,60);
-  if(signedError||!signed?.signedUrl)throw signedError||new Error("The private evidence file could not be verified.");
-  const {data:{user},error:userError}=await db.auth.getUser();
-  if(userError||!user)throw userError||new Error("A signed-in Super Administrator session is required.");
-  const sourceNote="CAC certificate visually reviewed; official NRS Tax ID portal result confirms RC 9997504 matches Tax ID 2621034997040. CAC certificate archived in restricted corporate statutory evidence repository as FT-CSD-A4416A5BF2BA, version "+version.version_number+".";
-  const {data:updated,error:updateError}=await db.from("ft_corporate_statutory_profile")
-   .update({supporting_document_id:doc.id,identity_source:sourceNote,updated_by:user.id,updated_at:new Date().toISOString()})
-   .eq("id",corporateIdentityProfileId).eq("registration_number","9997504").is("supporting_document_id",null)
-   .select("id,supporting_document_id,identity_verification_status").single();
-  if(updateError)throw updateError;
-  if(updated.supporting_document_id!==doc.id)throw new Error("Profile update did not return the expected evidence link.");
-  const {data:existingEvent,error:eventReadError}=await db.from("ft_document_events")
-   .select("id").eq("document_id",doc.id).eq("event_type","metadata_updated")
-   .contains("event_details",{action:"linked_to_corporate_statutory_profile"}).limit(1);
-  if(eventReadError)throw eventReadError;
-  if(!existingEvent?.length){
-   const {error:eventError}=await db.from("ft_document_events").insert({
-    document_id:doc.id,event_type:"metadata_updated",actor_user_id:user.id,
-    event_details:{action:"linked_to_corporate_statutory_profile",profile_registration_number:"9997504",document_ref:doc.document_ref,version_number:version.version_number}
-   });
-   if(eventError)throw new Error("Profile link saved, but audit event recording needs retry: "+eventError.message);
+  const {data,error}=await db.rpc("ft_link_corporate_identity_evidence",{
+   p_document_ref:"FT-CSD-A4416A5BF2BA"
+  });
+  if(error)throw error;
+  if(!data||data.success!==true||data.document_ref!=="FT-CSD-A4416A5BF2BA"){
+   throw new Error("The database did not confirm the expected CAC evidence link.");
   }
-  status.textContent="CAC evidence successfully linked to the corporate statutory profile. Document "+doc.document_ref+", version "+version.version_number+". Identity verification status remains "+updated.identity_verification_status+".";
+  status.textContent="CAC evidence linked successfully. Document "+data.document_ref+", version "+data.version_number+". Identity verification remains "+data.identity_verification_status+".";
   await loadCorporateIdentity();
  }catch(e){
   status.textContent="CAC profile linkage not completed: "+(e.message||"Super Administrator authorization required.");
