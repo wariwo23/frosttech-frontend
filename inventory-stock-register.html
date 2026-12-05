@@ -109,7 +109,7 @@ async function start(){
   authorised=true;$("heading").textContent="Stock Balances & Stock Movements";$("email").textContent=userData.user.email||"Super Administrator";$("controls").classList.remove("hidden");await load();
  }catch(e){console.error(e);setStatus(e.message||"Administrator access verification failed.","error");}
 }
-$("refresh").addEventListener("click",()=>{if(authorised)load();});
+$("refresh").addEventListener("click",async()=>{if(!authorised)return;const b=$("refresh"),label=b.textContent;b.disabled=true;b.textContent="Refreshing…";try{await load()}finally{b.disabled=false;b.textContent=label}});
 $("print").addEventListener("click",()=>window.print());
 start();
 </script>
