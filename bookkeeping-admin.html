@@ -1367,8 +1367,15 @@ async function confirmJournalAction(){
    const {error}=await db.from("ft_bookkeeping_journals").update({status:"rejected",rejection_reason:reason}).eq("id",action.id).eq("status","submitted");if(error)throw error;
    $("approvalAccess").textContent="Journal rejected. The reason and rejecting administrator have been recorded.";
   }else{
-   const {error}=await db.from("ft_bookkeeping_journals").update({status:action.status}).eq("id",action.id);if(error)throw error;
-   $("approvalAccess").textContent=action.status==="approved"?"Journal approved. Posting is a separate step.":"Journal posted to the official ledger.";
+   if(activeRole!=="super_admin")throw new Error("Only the Super Administrator may approve or post a journal.");
+   const expectedStatus=action.status==="approved"?"submitted":"approved";
+   const {data,error}=await db.from("ft_bookkeeping_journals").update({status:action.status}).eq("id",action.id).eq("status",expectedStatus).select("id,status,approved_at,approved_by,posted_at,posted_by").maybeSingle();
+   if(error)throw error;
+   if(!data)throw new Error("No journal was updated. It may have changed status, or the production database did not authorize this update. Refresh and verify the journal before trying again.");
+   if(data.status!==action.status)throw new Error("The database did not confirm the requested journal status.");
+   if(action.status==="approved"&&(!data.approved_at||!data.approved_by))throw new Error("The journal status changed but its approval audit fields are missing. Stop and investigate before posting.");
+   if(action.status==="posted"&&(!data.posted_at||!data.posted_by))throw new Error("The journal status changed but its posting audit fields are missing. Stop and investigate.");
+   $("approvalAccess").textContent=action.status==="approved"?"Journal approved and approval audit recorded. Posting is a separate step.":"Journal posted to the official ledger and posting audit recorded.";
   }
   pendingAction=null;$("confirmPanel").classList.add("hidden");await load();
  }catch(e){$("approvalAccess").textContent="Action not completed: "+(e.message||"Unknown error");}
