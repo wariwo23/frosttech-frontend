@@ -717,7 +717,7 @@ function exportReportDistributionOversight(){
  const lines=[header,...reportOversightRows.map(r=>[r.kind,r.delivery_id,r.archive_id,r.recipient,r.status,r.attempted_at,r.delivered_at,r.acknowledged_at,r.acknowledged_at?"Acknowledged":r.overdue_ack?"Overdue":r.pending_ack?"Pending":"Not applicable",r.age_days,r.failure])].map(row=>row.map(escCsv).join(",")).join("\r\n");
  const blob=new Blob(["\\ufeff",lines],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="frosttech-report-distribution-oversight.csv";a.click();URL.revokeObjectURL(url);
 }
-$("refreshReportOversight").addEventListener("click",()=>loadReportDistributionOversight().catch(e=>{$("reportOversightStatus").textContent="Oversight refresh failed: "+e.message}));
+$("refreshReportOversight").addEventListener("click",async()=>{const b=$("refreshReportOversight"),label=b.textContent;b.disabled=true;b.textContent="Refreshing…";try{await loadReportDistributionOversight()}catch(e){$("reportOversightStatus").textContent="Oversight refresh failed: "+e.message}finally{b.disabled=false;b.textContent=label}});
 $("exportReportOversight").addEventListener("click",exportReportDistributionOversight);
 loadReportDistributionOversight().catch(e=>{$("reportOversightStatus").textContent="Oversight register could not load: "+e.message});
 async function loadExceptionAnnualArchives(){
