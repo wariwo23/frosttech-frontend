@@ -99,7 +99,7 @@ async function start(){
   $("heading").textContent="Warehouse & Stock Location Register";$("email").textContent=userData.user.email||"Super Administrator";$("controls").hidden=false;await load();
  }catch(e){console.error(e);status(e.message||"Administrator access verification failed.","error");}
 }
-$("refresh").addEventListener("click",load);$("print").addEventListener("click",()=>window.print());start();
+$("refresh").addEventListener("click",async()=>{const b=$("refresh"),label=b.textContent;b.disabled=true;b.textContent="Refreshing…";try{await load()}finally{b.disabled=false;b.textContent=label}});$("print").addEventListener("click",()=>window.print());start();
 </script>
 </body>
 </html>
