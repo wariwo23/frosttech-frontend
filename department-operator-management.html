@@ -125,7 +125,7 @@ async function loadAdmins(){
  }catch(e){msg("adminStatus",e.message||"Could not load administrator accounts.","error");}
  finally{$("refreshAdmins").disabled=false;}
 }
-$("refresh").addEventListener("click",loadEmployees);$("refreshAdmins").addEventListener("click",loadAdmins);
+async function refreshAssignments(button,loader){if(button.disabled)return;const label=button.textContent;closeConfirm();button.disabled=true;button.textContent="Refreshing…";try{await loader()}finally{button.disabled=false;button.textContent=label}}$("refresh").addEventListener("click",()=>refreshAssignments($("refresh"),loadEmployees));$("refreshAdmins").addEventListener("click",()=>refreshAssignments($("refreshAdmins"),loadAdmins));
 $("signOut").addEventListener("click",async()=>{
  const button=$("signOut");button.disabled=true;
  try{const {error}=await db.auth.signOut();if(error)throw error;window.location.href="department-sign-in.html";}
