@@ -162,6 +162,6 @@ async function start(){
  $("createButton").disabled=preview;await loadCases();await loadServiceRequests();
  }catch(e){$("heading").textContent="Access not available";setStatus("status",e.message||"Could not verify access.","error");}
 }
-$("createButton").addEventListener("click",createCase);$("refreshButton").addEventListener("click",loadCases);$("refreshServiceRequests").addEventListener("click",loadServiceRequests);$("printServiceRequests").addEventListener("click",()=>window.print());start();
+$("createButton").addEventListener("click",createCase);const runRefresh=async(button,loader)=>{const label=button.textContent;button.disabled=true;button.textContent="Refreshing…";try{await loader()}finally{button.disabled=false;button.textContent=label}};$("refreshButton").addEventListener("click",()=>runRefresh($("refreshButton"),loadCases));$("refreshServiceRequests").addEventListener("click",()=>runRefresh($("refreshServiceRequests"),loadServiceRequests));$("printServiceRequests").addEventListener("click",()=>window.print());start();
 </script>
 </body></html>
