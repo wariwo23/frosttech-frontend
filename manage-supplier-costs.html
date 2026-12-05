@@ -490,7 +490,10 @@
   async function refreshAll() {
     if (busy) return;
 
+    const refreshButton = $("refreshButton");
+    const originalLabel = refreshButton.textContent;
     setBusy(true);
+    refreshButton.textContent = "Refreshing…";
     try {
       await loadSuppliers();
       await loadProducts();
@@ -498,6 +501,7 @@
     } catch (error) {
       notify("Could not load data: " + error.message, "error");
     } finally {
+      refreshButton.textContent = originalLabel;
       setBusy(false);
     }
   }
