@@ -42,5 +42,5 @@ async function load(){
  finally{$("refresh").disabled=false}
 }
 async function start(){try{const {data:u,error:ue}=await db.auth.getUser();if(ue||!u.user){status("Please sign in through the FrostTech administrator portal.","error");return}const {data:role,error}=await db.rpc("admin_get_my_role");if(error)throw error;if(role!=="super_admin"){status("Access denied. Super Administrator read-only oversight only.","error");return}$("heading").textContent="Stock Counts & Transfers Register";$("email").textContent=u.user.email||"Super Administrator";$("controls").hidden=false;authorised=true;await load()}catch(e){status(e.message||"Administrator access verification failed.","error")}}
-$("refresh").addEventListener("click",()=>{if(authorised)load()});$("print").addEventListener("click",()=>window.print());start();
+$("refresh").addEventListener("click",async()=>{if(!authorised)return;const b=$("refresh"),label=b.textContent;b.disabled=true;b.textContent="Refreshing…";try{await load()}finally{b.disabled=false;b.textContent=label}});$("print").addEventListener("click",()=>window.print());start();
 </script></body></html>
