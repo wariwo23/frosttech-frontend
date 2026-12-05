@@ -130,6 +130,8 @@ start();
 </script>
 <div id="ftConfirmBackdrop" class="ft-backdrop" aria-hidden="true"><section class="ft-modal" role="dialog" aria-modal="true" aria-labelledby="ftConfirmTitle"><h2 id="ftConfirmTitle">FrostTech HVAC and Refrigeration Marketplace</h2><p id="ftConfirmMessage"></p><div class="ft-actions"><button type="button" id="ftConfirmCancel" class="secondary">Cancel</button><button type="button" id="ftConfirmAccept">Continue</button></div></section></div>
 <script>
-function ftConfirm(message,label){return new Promise(resolve=>{const back=$("ftConfirmBackdrop"),yes=$("ftConfirmAccept"),no=$("ftConfirmCancel");$("ftConfirmMessage").textContent=message;yes.textContent=label||"Continue";back.classList.add("open");back.setAttribute("aria-hidden","false");const close=value=>{back.classList.remove("open");back.setAttribute("aria-hidden","true");yes.removeEventListener("click",accept);no.removeEventListener("click",cancel);resolve(value);};const accept=()=>close(true),cancel=()=>close(false);yes.addEventListener("click",accept);no.addEventListener("click",cancel);no.focus();});}
+let closeActiveConfirm=null;
+function ftConfirm(message,label){return new Promise(resolve=>{const back=$("ftConfirmBackdrop"),yes=$("ftConfirmAccept"),no=$("ftConfirmCancel");$("ftConfirmMessage").textContent=message;yes.textContent=label||"Continue";back.classList.add("open");back.setAttribute("aria-hidden","false");const close=value=>{back.classList.remove("open");back.setAttribute("aria-hidden","true");yes.removeEventListener("click",accept);no.removeEventListener("click",cancel);if(closeActiveConfirm===close)closeActiveConfirm=null;resolve(value);};const accept=()=>close(true),cancel=()=>close(false);closeActiveConfirm=close;yes.addEventListener("click",accept);no.addEventListener("click",cancel);no.focus();});}
+const refreshButton=$("refresh");refreshButton.addEventListener("click",()=>{if(closeActiveConfirm)closeActiveConfirm(false);});
 </script>
 </body></html>
