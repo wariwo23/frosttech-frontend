@@ -69,6 +69,6 @@ async function load(){
   await load();
  }catch(e){$("status").textContent=e.message||"Access verification failed.";$("status").style.background="#ffebee";$("status").style.color="#a11919";$("refresh").disabled=true;}
 })();
-$("refresh").onclick=()=>load().catch(e=>$("refreshStatus").textContent=e.message||"Unable to refresh records.");
+$("refresh").onclick=async()=>{const b=$("refresh"),label=b.textContent;b.disabled=true;b.textContent="Refreshing…";$("refreshStatus").textContent="Refreshing live register counts…";try{await load()}catch(e){$("refreshStatus").textContent=e.message||"Unable to refresh records."}finally{b.disabled=false;b.textContent=label}};
 $("logout").onclick=async()=>{const {error}=await db.auth.signOut();if(error){$("status").textContent=error.message;return;}location.href="department-sign-in.html";};
 </script></body></html>
