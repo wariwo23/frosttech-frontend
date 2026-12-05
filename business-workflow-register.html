@@ -78,5 +78,5 @@ async function refresh(){
   await loadEventIntake();if($("category").value)await loadCategory();
  }catch(e){setStatus(e.message||"Could not load the workflow register.","error")}
 }
-$("category").addEventListener("change",loadCategory);$("refresh").addEventListener("click",refresh);$("processEvents").addEventListener("click",processEvents);refresh();
+$("category").addEventListener("change",loadCategory);$("refresh").addEventListener("click",async()=>{const b=$("refresh"),label=b.textContent;b.disabled=true;b.textContent="Refreshing…";try{await refresh()}finally{b.disabled=false;b.textContent=label}});$("processEvents").addEventListener("click",processEvents);refresh();
 </script></body></html>
