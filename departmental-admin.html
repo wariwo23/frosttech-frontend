@@ -1302,6 +1302,7 @@ async function loadModule(moduleName) {
         }
 
         setStatus(module.status,"Records loaded successfully.");
+        return true;
 
     } catch (error) {
         console.error(error);
@@ -1310,6 +1311,7 @@ async function loadModule(moduleName) {
             "An unexpected error occurred while loading records.",
             "error"
         );
+        return false;
     } finally {
         buttons.forEach(button => button.disabled=false);
     }
@@ -1317,14 +1319,27 @@ async function loadModule(moduleName) {
 
 async function refreshAll() {
     const button = document.getElementById("refreshAllButton");
+    const originalLabel = button.textContent;
     button.disabled = true;
+    button.textContent = "Refreshing All…";
 
     try {
-        for (const moduleName of Object.keys(modules)) {
-            await loadModule(moduleName);
+        const moduleNames = Object.keys(modules);
+        const results = [];
+        for (const moduleName of moduleNames) {
+            results.push(await loadModule(moduleName));
+        }
+        const failed = results.filter(result => result !== true).length;
+        const summary = document.getElementById("operationsOverviewStatus");
+        if (summary) {
+            summary.textContent = failed
+                ? "Refresh completed with " + failed + " module(s) failing. Review the individual module messages."
+                : "All " + moduleNames.length + " operational registers refreshed successfully.";
+            summary.className = failed ? "message error" : "message success";
         }
     } finally {
         button.disabled = false;
+        button.textContent = originalLabel;
     }
 }
 
