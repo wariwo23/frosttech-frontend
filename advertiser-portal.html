@@ -1024,18 +1024,14 @@ error.message||"Document upload failed. Please try again.",
 
 document.getElementById("refreshButton")
 .addEventListener("click",async function(){
-
-hideMessage();
-
+const button=this,originalLabel=button.textContent;
+button.disabled=true;button.textContent="Refreshing…";hideMessage();
 try{
 await loadApplication();
 showMessage("Your application status has been refreshed.","success");
 }catch(error){
-showMessage(
-error.message||"Could not refresh your application.",
-"error"
-);
-}
+showMessage(error.message||"Could not refresh your application.","error");
+}finally{button.disabled=false;button.textContent=originalLabel;}
 });
 
 document.getElementById("signOutButton")
