@@ -63,7 +63,7 @@ main{max-width:1180px;margin:auto;padding:20px 16px 50px}.card{background:#fff;b
 <section class="card" id="corporateIdentityCard">
 <h2>Corporate Identity & Statutory Profile</h2>
 <p class="muted">Super Administrator view. Particulars supplied by management are distinguished from details verified against original CAC and tax documents.</p>
-<p class="muted">Tax ID verification was matched against the official NRS Tax ID portal result supplied for CAC RC 9997504. This does not constitute VAT registration or tax filing.</p>
+<p class="muted">The corporate profile records the official NRS Tax ID verification result and links its supporting CAC certificate in the restricted statutory evidence archive. The archive reference and verification source are shown in the profile below. Tax ID verification is separate from VAT registration and does not itself represent a tax return or filing.</p>
 <div id="corporateIdentityStatus" class="status" role="status">Loading corporate identity…</div>
 <div class="table-wrap"><table style="min-width:0"><tbody id="corporateIdentityRows"><tr><td>Loading…</td></tr></tbody></table></div>
 <div class="actions"><button id="linkCacCertificate" type="button">Link archived CAC certificate</button></div>
@@ -1143,6 +1143,15 @@ async function loadCorporateIdentity(){
   if(!p){rowsHost.innerHTML="<tr><td>No matching corporate identity profile has been recorded.</td></tr>";status.textContent="No matching profile found.";return;}
   corporateIdentityProfileId=p.id;
   corporateIdentitySupportingDocumentId=p.supporting_document_id;
+  let supportingEvidenceLabel=p.supporting_document_id||"Not linked";
+  if(p.supporting_document_id){
+   const {data:linkedEvidence,error:linkedEvidenceError}=await db.from("ft_bookkeeping_documents")
+    .select("external_reference,document_name")
+    .eq("id",p.supporting_document_id).maybeSingle();
+   if(!linkedEvidenceError&&linkedEvidence){
+    supportingEvidenceLabel=linkedEvidence.external_reference||linkedEvidence.document_name||p.supporting_document_id;
+   }
+  }
   const items=[
    ["Registered legal name",p.legal_name],["CAC registration number",p.registration_number],
    ["Incorporation date",p.incorporation_date],["Company classification",p.company_type],
@@ -1152,7 +1161,7 @@ async function loadCorporateIdentity(){
    ["Financial year-end",p.financial_year_end],["Authorised share capital",p.authorised_share_capital==null?"Not recorded":Number(p.authorised_share_capital).toLocaleString("en-NG")+" "+p.currency_code],
    ["Issued share capital",p.issued_share_capital==null?"Not recorded":Number(p.issued_share_capital).toLocaleString("en-NG")+" "+p.currency_code],
    ["Profile status",p.status],["Identity evidence status",p.identity_verification_status],
-   ["Verification date",p.identity_verified_at],["Supporting evidence",p.supporting_document_id||"Not linked"],
+   ["Verification date",p.identity_verified_at],["Supporting evidence",supportingEvidenceLabel],
    ["Source note",p.identity_source]
   ];
   rowsHost.innerHTML=items.map(x=>"<tr><th style='width:36%'>"+esc(x[0])+"</th><td>"+esc(x[1])+"</td></tr>").join("");
