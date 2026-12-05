@@ -230,7 +230,7 @@ $("resetModal").addEventListener("click",e=>{if(e.target===$("resetModal"))$("re
 $("cancelIssue").addEventListener("click",()=>{$("issueModal").classList.remove("open");pendingIssue=null;});
 $("confirmIssue").addEventListener("click",confirmIssueQuotation);
 $("issueModal").addEventListener("click",e=>{if(e.target===$("issueModal")){$("issueModal").classList.remove("open");pendingIssue=null;}});
-$("refreshDrafts").addEventListener("click",refreshDrafts);
+$("refreshDrafts").addEventListener("click",async()=>{const b=$("refreshDrafts"),label=b.textContent;b.disabled=true;b.textContent="Refreshing…";$("issueModal").classList.remove("open");pendingIssue=null;try{await refreshDrafts()}finally{b.disabled=false;b.textContent=label}});
 $("addItem").addEventListener("click",addItem);
 ["additional","discount","delivery"].forEach(id=>$(id).addEventListener("input",renderTotals));
 $("quoteForm").addEventListener("submit",async e=>{
