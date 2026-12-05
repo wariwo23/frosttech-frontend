@@ -177,7 +177,7 @@ form.addEventListener("submit",async e=>{
   location.href=payment.authorization_url;
  }catch(err){say(err.message||"Unable to continue. Please try again.","error");btn.disabled=false;btn.textContent="Create Order and Continue to Test Payment";}
 });
-document.getElementById("refreshCampaigns").onclick=()=>loadCampaignHistory().catch(e=>say(e.message||"Unable to refresh campaign history.","error"));
+document.getElementById("refreshCampaigns").onclick=async()=>{const b=document.getElementById("refreshCampaigns"),label=b.textContent;b.disabled=true;b.textContent="Refreshing…";try{await loadCampaignHistory()}catch(e){say(e.message||"Unable to refresh campaign history.","error")}finally{b.disabled=false;b.textContent=label}};
 (async()=>{try{if(!db)throw new Error("FrostTech connection unavailable.");await loadPackages();const {data:{user}}=await db.auth.getUser();if(!user){say("Advertising packages are available. Sign in through the Advertiser Workspace using your approved advertiser account to submit a campaign.","info");setHistoryMessage("Please sign in to view your campaign history.");return;}const ready=await checkTestReadiness();if(ready)await verifyReturn();else await loadCampaignHistory();}catch(e){say(e.message||"Unable to load advertising campaigns.","error");try{await loadCampaignHistory();}catch(historyError){setHistoryMessage("Campaign history could not be loaded. Please refresh and try again.");}}})();
 })();
 </script>
