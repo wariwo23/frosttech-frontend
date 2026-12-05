@@ -64,7 +64,7 @@ async function load(){
  table($("certificates"),["Type","Reference","Document path","Issued / recorded"],certificates.data.map(x=>[x.certificate_type,x.certificate_reference||"—",x.document_path,x.issued_at?new Date(x.issued_at).toLocaleString():new Date(x.created_at).toLocaleString()]));
  $("workspace").classList.remove("hidden");msg("access","Super Administrator access verified. VAT oversight data loaded.","success");
 }
-async function refresh(){const b=$("refresh");b.disabled=true;try{await load()}catch(e){$("workspace").classList.add("hidden");msg("access",e.message||"Unable to load VAT Management.","error")}finally{b.disabled=false}}
+async function refresh(){const b=$("refresh"),label=b.textContent;b.disabled=true;b.textContent="Refreshing…";msg("access","Refreshing VAT oversight records…");try{await load()}catch(e){$("workspace").classList.add("hidden");msg("access",e.message||"Unable to load VAT Management.","error")}finally{b.disabled=false;b.textContent=label}}
 $("refresh").onclick=refresh;refresh();
 </script>
 </body></html>
