@@ -952,7 +952,7 @@ async function saveLoanRegister(){
  }catch(e){$("loanRegisterMessage").textContent="Could not save shareholder loan record: "+(e.message||"Unknown error");}
  finally{$("saveLoanRegister").disabled=false;}
 }
-const reviewDateFilterPairs=[["journalFromDate","journalToDate"],["ledgerFrom","ledgerTo"],["bankFromDate","bankToDate"],["disbFromDate","disbToDate"],["expenseFromDate","expenseToDate"],["incomeFromDate","incomeToDate"],["arFrom","arTo"],["apFrom","apTo"],["ssFrom","ssTo"]];
+const reviewDateFilterPairs=[["journalFromDate","journalToDate"],["ledgerFrom","ledgerTo"],["bankFromDate","bankToDate"],["expenseFromDate","expenseToDate"],["incomeFromDate","incomeToDate"],["arFrom","arTo"],["apFrom","apTo"],["ssFrom","ssTo"]];
 async function createAccountingPeriod(){
  if(activeRole!=="super_admin")return;
  const name=$("newPeriodName").value.trim(),start=$("newPeriodStart").value,end=$("newPeriodEnd").value,button=$("createAccountingPeriod"),message=$("periodManagementMessage");
