@@ -2313,7 +2313,7 @@ async function loadQuotations(keepMessage = false) {
 
 /* Page controls */
 
-refreshButton.addEventListener("click", () => loadQuotations());
+refreshButton.addEventListener("click", () => window.location.reload());
 
 signOutButton.addEventListener("click", async () => {
   signOutButton.disabled = true;
