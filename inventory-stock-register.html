@@ -99,7 +99,7 @@ function renderOpeningDrafts(drafts,itemMap,documents){
   const qtyCell=node("td"),qty=node("input");qty.type="number";qty.min="0";qty.step="1";qty.value=String(m.quantity);qty.setAttribute("aria-label","Verified opening quantity");qtyCell.append(qty);
   const docCell=node("td"),doc=node("select");doc.setAttribute("aria-label","Supporting evidence");
   const blank=node("option","Select supporting evidence");blank.value="";doc.append(blank);
-  documents.forEach(d=>{const label=(d.document_name||d.document_type)+(d.external_reference?" · "+d.external_reference:"")+(d.document_date?" · "+d.document_date:"");const op=node("option",label);op.value=d.id;doc.append(op);});
+  const evidenceTypes=new Set(["stock_count","inventory_count","physical_stocktake","stocktake_report","inventory_opening_balance"]);\n  const eligibleDocuments=documents.filter(d=>evidenceTypes.has(String(d.document_type||"").toLowerCase()));\n  eligibleDocuments.forEach(d=>{const label=(d.document_name||d.document_type)+(d.external_reference?" · "+d.external_reference:"")+(d.document_date?" · "+d.document_date:"");const op=node("option",label);op.value=d.id;doc.append(op);});\n  if(!eligibleDocuments.length){const unavailable=node("option","No stock-count evidence registered yet");unavailable.value="";unavailable.disabled=true;doc.append(unavailable);}
   doc.value=m.supporting_document_id||"";docCell.append(doc);
   const noteCell=node("td"),notes=node("textarea");notes.value=m.notes||"";noteCell.append(notes);
   const actions=node("td"),save=node("button","Save Evidence & Quantity"),post=node("button","Post Opening Balance");post.className="secondary";
@@ -155,7 +155,7 @@ async function load(){
   const im=new Map(items.map(x=>[x.id,x])),wm=new Map(warehouses.map(x=>[x.id,x]));
   $("itemCount").textContent=items.length.toLocaleString();
   $("warehouseCount").textContent=warehouses.length.toLocaleString();
-  $("movementCount").textContent=movements.length.toLocaleString();
+  $("movementCount").textContent=movements.filter(m=>m.status==="posted").length.toLocaleString();
   $("balanceCount").textContent=balances.length.toLocaleString();
   const openingDrafts=movements.filter(m=>m.movement_type==="opening_balance"&&m.status==="draft");
   $("draftCount").textContent=openingDrafts.length.toLocaleString();
