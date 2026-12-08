@@ -1121,20 +1121,38 @@ function printCustomerQuotation(q) {
     return;
   }
 
-  const rows = [
-    ["Product / Service", q.product_description],
-    ["Quantity", q.quantity],
-    ["Unit price", money(q.unit_price)],
+  const items = Array.isArray(q.items) && q.items.length
+    ? q.items
+    : [{
+        description: q.product_description,
+        quantity: q.quantity,
+        unit_price: q.unit_price,
+        line_total: q.subtotal
+      }];
+
+  const itemRowsHtml = items.map((item, index) => {
+    const description = item.description || ("Quotation item " + (index + 1));
+    const itemType = item.item_type ? "<div class=\"item-meta\">" + escapePrintHtml(item.item_type) + "</div>" : "";
+    const specifications = item.specifications && typeof item.specifications === "object"
+      ? Object.entries(item.specifications).map(([key, value]) => key.replaceAll("_", " ") + ": " + String(value)).join("; ")
+      : "";
+    const specsHtml = specifications ? "<div class=\"item-meta\">" + escapePrintHtml(specifications) + "</div>" : "";
+    const quantity = item.quantity === null || item.quantity === undefined || item.quantity === "" ? "Not specified" : item.quantity;
+    const unit = item.unit ? " " + item.unit : "";
+    return "<tr><td>" + escapePrintHtml(description) + itemType + specsHtml + "</td><td>" +
+      escapePrintHtml(String(quantity) + unit) + "</td><td>" +
+      escapePrintHtml(money(item.unit_price)) + "</td><td>" +
+      escapePrintHtml(money(item.line_total)) + "</td></tr>";
+  }).join("");
+
+  const summaryRows = [
     ["Subtotal", money(q.subtotal)],
     ["Additional charges", money(q.additional_charges)],
     ["Discount", money(q.discount)],
     ["Delivery", money(q.delivery_cost)]
   ];
-
-  const rowHtml = rows.map(([label, value]) =>
-    "<tr><th>" + escapePrintHtml(label) + "</th><td>" +
-    escapePrintHtml(value === null || value === undefined || value === "" ? "Not specified" : value) +
-    "</td></tr>"
+  const summaryRowsHtml = summaryRows.map(([label, value]) =>
+    "<tr><th>" + escapePrintHtml(label) + "</th><td>" + escapePrintHtml(value) + "</td></tr>"
   ).join("");
 
   const html = `<!DOCTYPE html>
@@ -1155,14 +1173,18 @@ body{margin:0;padding:32px;color:#172033;font:14px/1.6 Arial,sans-serif;backgrou
 .meta{text-align:right;color:#526176;font-size:12px;overflow-wrap:anywhere}
 table{width:100%;border-collapse:collapse;margin-top:18px}
 th,td{padding:12px;border-bottom:1px solid #e5eaf1;text-align:left;vertical-align:top}
-th{width:42%;color:#526176;font-weight:600}
-td{text-align:right;font-weight:600;overflow-wrap:anywhere}
+thead th{background:#f2f6fb;color:#526176;font-weight:700}
+.summary{max-width:420px;margin-left:auto}
+.summary th{width:58%;color:#526176;font-weight:600}
+.summary td{text-align:right;font-weight:600;overflow-wrap:anywhere}
+.items td:nth-child(n+2){text-align:right;white-space:nowrap}
+.item-meta{margin-top:3px;color:#64748b;font-size:11px;font-weight:400}
 .total{margin-top:18px;padding:18px;background:#eaf3ff;border:1px solid #c8ddff;display:flex;justify-content:space-between;gap:12px;font-size:20px;font-weight:800;color:#063d7a}
 .validity{margin-top:20px;padding:14px;background:#f7f9fc;color:#526176}
 .footer{margin-top:34px;padding-top:14px;border-top:1px solid #dce4ee;color:#64748b;font-size:12px;text-align:center}
 .actions{max-width:850px;margin:16px auto;display:flex;gap:10px}
 button{border:0;border-radius:7px;padding:12px 18px;background:#0759b8;color:#fff;font-weight:700}
-@media(max-width:600px){body{padding:0}.sheet{padding:20px;border:0}.heading{display:block}.meta{text-align:left;margin-top:10px}.total{font-size:17px}}
+@media(max-width:600px){body{padding:0}.sheet{padding:20px;border:0}.heading{display:block}.meta{text-align:left;margin-top:10px}.total{font-size:17px}th,td{padding:8px;font-size:12px}.items td:nth-child(n+2){white-space:normal}}
 @media print{body{padding:0;background:#fff}.sheet{max-width:none;border:0;padding:18mm}.actions{display:none}}
 </style>
 </head>
@@ -1173,7 +1195,12 @@ button{border:0;border-radius:7px;padding:12px 18px;background:#0759b8;color:#ff
     <div><h2>QUOTATION</h2><div>Customer quotation</div></div>
     <div class="meta"><strong>Quotation No:</strong> ${escapePrintHtml(q.quotation_number || "Not specified")}<br><strong>Reference:</strong> ${escapePrintHtml(q.id || "Not specified")}<br><strong>Date issued:</strong> ${escapePrintHtml(displayDate(q.created_at))}</div>
   </div>
-  <table><tbody>${rowHtml}</tbody></table>
+  <h3>Quotation line items</h3>
+  <table class="items">
+    <thead><tr><th>Product / Service</th><th>Quantity</th><th>Unit price</th><th>Line total</th></tr></thead>
+    <tbody>${itemRowsHtml}</tbody>
+  </table>
+  <table class="summary"><tbody>${summaryRowsHtml}</tbody></table>
   <div class="total"><span>Total quotation amount</span><span>${escapePrintHtml(money(q.total_amount))}</span></div>
   <div class="validity"><strong>Quotation validity:</strong> ${escapePrintHtml(displayDate(q.validity_date))}<br>Administration fee status: Paid</div>
   <div class="footer">FrostTech HVAC and Refrigeration Ltd · CAC Registration No. 9997504<br>This document reflects the quotation details issued by FrostTech. Please contact FrostTech if you require clarification.</div>
