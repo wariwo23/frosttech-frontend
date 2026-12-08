@@ -1346,7 +1346,7 @@ field("recordOfficialAcceptance").addEventListener("click",recordOfficialStatuto
 field("saveComplianceLinks").addEventListener("click",saveComplianceLinks);
 field("closeFiling").addEventListener("click",closeFiling);
 field("saveReconciliation").addEventListener("click",saveReconciliation);
-document.getElementById("refresh").addEventListener("click",()=>load().catch(e=>reportStatus.textContent="Refresh failed: "+e.message));
+document.getElementById("refresh").addEventListener("click",()=>window.location.reload());
 document.getElementById("csv").addEventListener("click",csv);
 document.getElementById("print").addEventListener("click",()=>window.print());
 init();
