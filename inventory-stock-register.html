@@ -112,13 +112,18 @@ function renderOpeningDrafts(drafts,itemMap,documents){
    finally{save.disabled=false;}
   };
   post.onclick=async()=>{
-   if(!doc.value){setStatus("Select and save supporting evidence before posting.","error");return;}
+   if(qty.value===""||!Number.isInteger(Number(qty.value))||Number(qty.value)<0){setStatus("Enter a valid non-negative whole-number quantity.","error");return;}
+   if(!doc.value){setStatus("Select supporting evidence before posting.","error");return;}
    const ok=await confirmPosting(item?.item_name||"this item",qty.value);
    if(!ok)return;
-   post.disabled=true;
-   try{const {error}=await db.rpc("inventory_post_stock_movement",{p_movement_id:m.id});if(error)throw error;await load();setStatus("Opening balance posted. Catalogue stock has been recalculated from the inventory ledger.","success");}
+   post.disabled=true;save.disabled=true;
+   try{
+    const {error:saveError}=await db.rpc("inventory_update_draft_opening_balance",{p_movement_id:m.id,p_quantity:Number(qty.value),p_supporting_document_id:doc.value,p_notes:notes.value});if(saveError)throw saveError;
+    const {error:postError}=await db.rpc("inventory_post_stock_movement",{p_movement_id:m.id});if(postError)throw postError;
+    await load();setStatus("Opening balance posted. Catalogue stock has been recalculated from the inventory ledger.","success");
+   }
    catch(e){setStatus(e.message||"Unable to post the opening balance.","error");}
-   finally{post.disabled=false;}
+   finally{post.disabled=false;save.disabled=false;}
   };
   actions.append(save,post);[name,old,qtyCell,docCell,noteCell,actions].forEach(td=>tr.append(td));body.append(tr);
  });
