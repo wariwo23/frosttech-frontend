@@ -151,7 +151,7 @@ async function load(){
    db.from("ft_bookkeeping_documents").select("id,document_type,document_name,external_reference,document_date").order("created_at",{ascending:false}).limit(500)
   ]);
   for(const r of [itemsR,warehousesR,movementsR,balancesR,documentsR])if(r.error)throw r.error;
-  const items=itemsR.data||[],warehouses=warehousesR.data||[],movements=movementsR.data||[],balances=balancesR||[],documents=documentsR.data||[];
+  const items=itemsR.data||[],warehouses=warehousesR.data||[],movements=movementsR.data||[],balances=balancesR.data||[],documents=documentsR.data||[];
   const im=new Map(items.map(x=>[x.id,x])),wm=new Map(warehouses.map(x=>[x.id,x]));
   $("itemCount").textContent=items.length.toLocaleString();
   $("warehouseCount").textContent=warehouses.length.toLocaleString();
