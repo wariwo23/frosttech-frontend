@@ -22,7 +22,7 @@ table{border-collapse:collapse;width:100%;min-width:760px;font-size:13px}
 th,td{border:1px solid var(--line);padding:9px;text-align:left;vertical-align:top;overflow-wrap:anywhere}th{background:#edf3f8}
 .muted{color:#627487;font-size:13px}.empty{padding:12px;background:#f7fafc;border-radius:6px;color:#526477}
 .section-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
-.hidden{display:none!important}
+.hidden{display:none!important}input,select,textarea{width:100%;max-width:100%;padding:9px;border:1px solid #b9c7d5;border-radius:5px;font:inherit;margin:4px 0 8px}textarea{min-height:66px}label{display:block;font-size:12px;font-weight:bold;color:#526477}
 @media print{body{background:#fff}header{background:#fff;color:#000;border-bottom:1px solid #999}main{max-width:none;padding:0}.no-print,button{display:none!important}.card{break-inside:avoid;box-shadow:none}}
 </style>
 </head>
@@ -33,7 +33,7 @@ th,td{border:1px solid var(--line);padding:9px;text-align:left;vertical-align:to
 <h2 id="heading">Verifying Super Administrator access</h2>
 <p id="status" class="message" role="status">Please wait…</p>
 <div id="controls" class="hidden">
-<p>Signed in: <strong id="email"></strong> · <strong>Super Administrator — read-only oversight</strong></p>
+<p>Signed in: <strong id="email"></strong> · <strong>Super Administrator — stock evidence and posting control</strong></p>
 <button id="refresh" type="button">Refresh Registers</button>
 <button id="print" class="secondary" type="button">Print Stock Report</button>
 <a class="link-button secondary" href="departmental-admin.html">Back to Operations</a>
@@ -41,8 +41,8 @@ th,td{border:1px solid var(--line);padding:9px;text-align:left;vertical-align:to
 </section>
 <section class="card">
 <h2>Current Inventory Operating Model</h2>
-<p class="message"><strong>No physical warehouse currently exists.</strong> Warehouse management is deferred until FrostTech establishes a real stock location. No warehouse or opening balance has been created.</p>
-<p class="muted">This register reports only posted inventory movements and the balances derived from them. Catalogue stock quantities are separate legacy catalogue fields and are not treated as verified warehouse stock.</p>
+<p class="message"><strong>No physical warehouse currently exists.</strong> Warehouse management is deferred. Stock can be recorded without assigning a warehouse; no fictitious warehouse will be created.</p>
+<p class="muted">Posted inventory movements now drive catalogue quantities. The existing catalogue quantities have been copied into provisional opening-balance drafts only. They are not verified physical counts and will not change catalogue quantities until you attach evidence and post each opening balance.</p>
 </section>
 <section class="card">
 <h2>Inventory Overview</h2>
@@ -50,11 +50,17 @@ th,td{border:1px solid var(--line);padding:9px;text-align:left;vertical-align:to
 <div class="metric"><span>Linked Inventory Items</span><strong id="itemCount">—</strong></div>
 <div class="metric"><span>Physical Warehouses</span><strong id="warehouseCount">—</strong></div>
 <div class="metric"><span>Posted Stock Movements</span><strong id="movementCount">—</strong></div>
-<div class="metric"><span>Warehouse Balance Rows</span><strong id="balanceCount">—</strong></div>
+<div class="metric"><span>Stock Balance Rows</span><strong id="balanceCount">—</strong></div>
+<div class="metric"><span>Opening Balances Awaiting Evidence</span><strong id="draftCount">—</strong></div>
 </div>
 </section>
 <section class="card">
-<div class="section-head"><h2>Stock Balances by Item &amp; Warehouse</h2><span class="muted">Derived from posted movements only</span></div>
+<div class="section-head"><h2>Provisional Opening Balances — Evidence Review</h2><span class="muted">Super Administrator controlled</span></div>
+<p class="message">These are copied system quantities, not physical stock confirmations. Please verify each item quantity against a real stock count or other reliable evidence. Attach the supporting document reference before posting. Posting an opening balance will establish the starting ledger quantity.</p>
+<div id="openingDrafts" class="empty">Waiting for register data.</div>
+</section>
+<section class="card">
+<div class="section-head"><h2>Stock Balances by Item</h2><span class="muted">Derived from posted movements only</span></div>
 <div id="balances" class="empty">Waiting for register data.</div>
 </section>
 <section class="card">
@@ -62,10 +68,11 @@ th,td{border:1px solid var(--line);padding:9px;text-align:left;vertical-align:to
 <div id="movements" class="empty">Waiting for register data.</div>
 </section>
 <section class="card">
-<h2>Future Warehouse Integration</h2>
-<p>When FrostTech establishes a physical storage location, this workspace can be extended to register the verified location, record supported opening stock counts, and manage receipts, issues, transfers, adjustments and approvals. Those functions remain inactive until the operating model and evidence are in place.</p>
+<h2>Warehouse Controls Deferred</h2>
+<p>Warehouse registration, physical counts by warehouse and inter-warehouse transfers remain deferred until FrostTech establishes a real stock location. All current stock records remain warehouse-unassigned.</p>
 </section>
 </main>
+<div id="confirmOverlay" class="hidden" style="position:fixed;inset:0;background:#0008;z-index:20;display:flex;align-items:center;justify-content:center;padding:18px"><div style="background:#fff;max-width:440px;width:100%;padding:22px;border-radius:10px;box-shadow:0 12px 36px #0004"><h2 id="confirmTitle">Confirm action</h2><p id="confirmText"></p><div style="text-align:right;margin-top:18px"><button id="confirmCancel" class="secondary" type="button">Cancel</button><button id="confirmYes" type="button">Yes, Post Opening Balance</button></div></div></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 "use strict";
@@ -77,26 +84,81 @@ function table(headers,rows){const wrap=node("div");wrap.className="table-wrap";
 function empty(text){const e=node("p",text);e.className="empty";return e;}
 function fmtDate(v){if(!v)return "—";const d=new Date(v);return Number.isNaN(d.getTime())?String(v):d.toLocaleString();}
 let authorised=false;
+
+function renderOpeningDrafts(drafts,itemMap,documents){
+ const host=$("openingDrafts");
+ if(!drafts.length){host.replaceChildren(empty("No provisional opening balances are awaiting evidence."));return;}
+ const wrap=node("div");wrap.className="table-wrap";
+ const t=node("table"),head=node("thead"),hr=node("tr");
+ ["Inventory Item","Existing System Quantity","Verified Quantity","Supporting Evidence","Notes","Actions"].forEach(h=>hr.append(node("th",h)));
+ head.append(hr);t.append(head);const body=node("tbody");
+ drafts.forEach(m=>{
+  const tr=node("tr"),item=itemMap.get(m.item_id);
+  const name=node("td",item?.item_name||m.item_id);
+  const old=node("td",Number(m.quantity).toLocaleString()+" (provisional)");
+  const qtyCell=node("td"),qty=node("input");qty.type="number";qty.min="0";qty.step="1";qty.value=String(m.quantity);qty.setAttribute("aria-label","Verified opening quantity");qtyCell.append(qty);
+  const docCell=node("td"),doc=node("select");doc.setAttribute("aria-label","Supporting evidence");
+  const blank=node("option","Select supporting evidence");blank.value="";doc.append(blank);
+  documents.forEach(d=>{const label=(d.document_name||d.document_type)+(d.external_reference?" · "+d.external_reference:"")+(d.document_date?" · "+d.document_date:"");const op=node("option",label);op.value=d.id;doc.append(op);});
+  doc.value=m.supporting_document_id||"";docCell.append(doc);
+  const noteCell=node("td"),notes=node("textarea");notes.value=m.notes||"";notesCell.append(notes);
+  const actions=node("td"),save=node("button","Save Evidence & Quantity"),post=node("button","Post Opening Balance");post.className="secondary";
+  save.onclick=async()=>{
+   if(qty.value===""||!Number.isInteger(Number(qty.value))||Number(qty.value)<0){setStatus("Enter a valid non-negative whole-number quantity.","error");return;}
+   if(!doc.value){setStatus("Select a supporting document before saving.","error");return;}
+   save.disabled=true;
+   try{const {error}=await db.rpc("inventory_update_draft_opening_balance",{p_movement_id:m.id,p_quantity:Number(qty.value),p_supporting_document_id:doc.value,p_notes:notes.value});if(error)throw error;setStatus("Opening balance evidence and quantity saved. It remains a draft until posted.","success");await load();}
+   catch(e){setStatus(e.message||"Unable to save the opening balance draft.","error");}
+   finally{save.disabled=false;}
+  };
+  post.onclick=async()=>{
+   if(!doc.value){setStatus("Select and save supporting evidence before posting.","error");return;}
+   const ok=await confirmPosting(item?.item_name||"this item",qty.value);
+   if(!ok)return;
+   post.disabled=true;
+   try{const {error}=await db.rpc("inventory_post_stock_movement",{p_movement_id:m.id});if(error)throw error;await load();setStatus("Opening balance posted. Catalogue stock has been recalculated from the inventory ledger.","success");}
+   catch(e){setStatus(e.message||"Unable to post the opening balance.","error");}
+   finally{post.disabled=false;}
+  };
+  actions.append(save,post);[name,old,qtyCell,docCell,noteCell,actions].forEach(td=>tr.append(td));body.append(tr);
+ });
+ t.append(body);wrap.append(t);host.replaceChildren(wrap);
+}
+function confirmPosting(item,quantity){
+ return new Promise(resolve=>{
+  $("confirmTitle").textContent="Confirm opening balance";
+  $("confirmText").textContent="Post "+quantity+" unit(s) as the opening balance for "+item+"? This will establish the ledger balance and update the catalogue quantity. Confirm only after checking the actual quantity and supporting evidence.";
+  $("confirmOverlay").classList.remove("hidden");
+  const finish=value=>{$("confirmOverlay").classList.add("hidden");$("confirmYes").removeEventListener("click",yes);$("confirmCancel").removeEventListener("click",no);resolve(value);};
+  const yes=()=>finish(true),no=()=>finish(false);
+  $("confirmYes").addEventListener("click",yes);$("confirmCancel").addEventListener("click",no);
+ });
+}
+
 async function load(){
  $("refresh").disabled=true;setStatus("Loading production inventory registers…");
  try{
-  const [itemsR,warehousesR,movementsR,balancesR]=await Promise.all([
+  const [itemsR,warehousesR,movementsR,balancesR,documentsR]=await Promise.all([
    db.from("ft_inventory_items").select("id,sku,item_name,category,unit_of_measure,track_inventory,status,catalogue_product_id").order("item_name"),
    db.from("ft_inventory_warehouses").select("id,warehouse_code,warehouse_name,address,status").order("warehouse_name"),
-   db.from("ft_inventory_stock_movements").select("id,movement_reference,item_id,warehouse_id,movement_type,quantity,movement_date,status,order_reference,recorded_by,approved_by,supporting_document_id").order("movement_date",{ascending:false}).limit(500),
-   db.from("ft_inventory_stock_balances").select("item_id,warehouse_id,quantity_on_hand")
+   db.from("ft_inventory_stock_movements").select("id,movement_reference,item_id,warehouse_id,movement_type,quantity,movement_date,status,order_reference,recorded_by,approved_by,supporting_document_id,notes").order("movement_date",{ascending:false}).limit(500),
+   db.from("ft_inventory_stock_balances").select("item_id,warehouse_id,quantity_on_hand"),
+   db.from("ft_bookkeeping_documents").select("id,document_type,document_name,external_reference,document_date").order("created_at",{ascending:false}).limit(500)
   ]);
-  for(const r of [itemsR,warehousesR,movementsR,balancesR])if(r.error)throw r.error;
-  const items=itemsR.data||[],warehouses=warehousesR.data||[],movements=movementsR.data||[],balances=balancesR.data||[];
+  for(const r of [itemsR,warehousesR,movementsR,balancesR,documentsR])if(r.error)throw r.error;
+  const items=itemsR.data||[],warehouses=warehousesR.data||[],movements=movementsR.data||[],balances=balancesR||[],documents=documentsR.data||[];
   const im=new Map(items.map(x=>[x.id,x])),wm=new Map(warehouses.map(x=>[x.id,x]));
   $("itemCount").textContent=items.length.toLocaleString();
   $("warehouseCount").textContent=warehouses.length.toLocaleString();
   $("movementCount").textContent=movements.length.toLocaleString();
   $("balanceCount").textContent=balances.length.toLocaleString();
-  const balanceRows=balances.map(b=>[im.get(b.item_id)?.item_name||b.item_id,im.get(b.item_id)?.sku||"—",wm.get(b.warehouse_id)?.warehouse_name||b.warehouse_id,Number(b.quantity_on_hand).toLocaleString()]);
+  const openingDrafts=movements.filter(m=>m.movement_type==="opening_balance"&&m.status==="draft");
+  $("draftCount").textContent=openingDrafts.length.toLocaleString();
+  renderOpeningDrafts(openingDrafts,im,documents);
+  const balanceRows=balances.map(b=>[im.get(b.item_id)?.item_name||b.item_id,im.get(b.item_id)?.sku||"—",wm.get(b.warehouse_id)?.warehouse_name||(b.warehouse_id?b.warehouse_id:"Unassigned stock"),Number(b.quantity_on_hand).toLocaleString()]);
   $("balances").replaceChildren(balanceRows.length?table(["Inventory Item","SKU","Warehouse","Quantity on Hand"],balanceRows):empty("No warehouse balances exist. This is expected while FrostTech has no physical warehouse and no posted stock movements."));
-  const movementRows=movements.map(m=>[m.movement_reference,fmtDate(m.movement_date),im.get(m.item_id)?.item_name||m.item_id,wm.get(m.warehouse_id)?.warehouse_name||m.warehouse_id,m.movement_type,Number(m.quantity).toLocaleString(),m.status,m.order_reference||"—",m.approved_by?"Approved":"Not approved"]);
-  $("movements").replaceChildren(movementRows.length?table(["Reference","Date","Item","Warehouse","Movement Type","Quantity","Status","Order Reference","Approval"],movementRows):empty("No stock movements have been recorded."));
+  const movementRows=movements.map(m=>[m.movement_reference,fmtDate(m.movement_date),im.get(m.item_id)?.item_name||m.item_id,m.warehouse_id?(wm.get(m.warehouse_id)?.warehouse_name||m.warehouse_id):"Unassigned",m.movement_type,Number(m.quantity).toLocaleString(),m.status,m.order_reference||"—",m.approved_by?"Approved":"Not approved",m.supporting_document_id?"Evidence linked":"No evidence"]);
+  $("movements").replaceChildren(movementRows.length?table(["Reference","Date","Item","Warehouse","Movement Type","Quantity","Status","Order Reference","Approval","Evidence"],movementRows):empty("No stock movements have been recorded."));
   setStatus("Production registers loaded successfully. No warehouse or stock movement records were created or changed.","success");
  }catch(e){console.error(e);setStatus(e.message||"Unable to load inventory registers. Check the existing inventory read permissions.","error");}
  finally{$("refresh").disabled=false;}
@@ -109,7 +171,7 @@ async function start(){
   authorised=true;$("heading").textContent="Stock Balances & Stock Movements";$("email").textContent=userData.user.email||"Super Administrator";$("controls").classList.remove("hidden");await load();
  }catch(e){console.error(e);setStatus(e.message||"Administrator access verification failed.","error");}
 }
-$("refresh").addEventListener("click",async()=>{if(!authorised)return;const b=$("refresh"),label=b.textContent;b.disabled=true;b.textContent="Refreshing…";try{await load()}finally{b.disabled=false;b.textContent=label}});
+$("refresh").addEventListener("click",()=>window.location.reload());
 $("print").addEventListener("click",()=>window.print());
 start();
 </script>
