@@ -99,7 +99,7 @@ function renderOpeningDrafts(drafts,itemMap,documents){
   const qtyCell=node("td"),qty=node("input");qty.type="number";qty.min="0";qty.step="1";qty.value=String(m.quantity);qty.setAttribute("aria-label","Verified opening quantity");qtyCell.append(qty);
   const docCell=node("td"),doc=node("select");doc.setAttribute("aria-label","Supporting evidence");
   const blank=node("option","Select supporting evidence");blank.value="";doc.append(blank);
-  const evidenceTypes=new Set(["stock_count","inventory_count","physical_stocktake","stocktake_report","inventory_opening_balance"]);
+  const evidenceTypes=new Set(["inventory_stock_evidence","stock_count_evidence","goods_receipt_evidence","stock_count","inventory_count","physical_stocktake","stocktake_report","inventory_opening_balance"]);
   const eligibleDocuments=documents.filter(d=>evidenceTypes.has(String(d.document_type||"").toLowerCase()));
   eligibleDocuments.forEach(d=>{const label=(d.document_name||d.document_type)+(d.external_reference?" · "+d.external_reference:"")+(d.document_date?" · "+d.document_date:"");const op=node("option",label);op.value=d.id;doc.append(op);});
   if(!eligibleDocuments.length){const unavailable=node("option","No stock-count evidence registered yet");unavailable.value="";unavailable.disabled=true;doc.append(unavailable);}
