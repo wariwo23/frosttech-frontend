@@ -39,7 +39,7 @@ label{display:block;font-weight:bold;font-size:13px;margin:8px 0 5px}input,texta
 <div><label for="newModel">Model</label><input id="newModel"></div>
 <div><label for="newSku">SKU / Product code</label><input id="newSku"></div>
 <div><label for="newUnit">Unit</label><select id="newUnit"><option value="piece">Piece</option><option value="set">Set</option><option value="pack">Pack</option><option value="meter">Meter</option><option value="service">Service</option></select></div>
-<div><label for="newStock">Opening stock quantity</label><input id="newStock" type="number" min="0" step="1" value="0" required></div>
+<div><label>Opening stock quantity</label><input type="number" value="0" disabled><p class="muted">New products start at zero stock. Record verified stock through the Stock Register.</p></div>
 <div><label for="newMinStock">Minimum stock level</label><input id="newMinStock" type="number" min="0" step="1" value="0" required></div>
 <div><label for="newImage">Product image URL (optional)</label><input id="newImage" type="url"></div>
 </div>
@@ -89,10 +89,10 @@ function render(){
    const buttons=el("div","actions");
    const save=el("button","","Save Details");save.onclick=async()=>{save.disabled=true;try{const {error}=await db.rpc("catalogue_update_product_details",{p_product_id:p.id,p_name:name.value,p_category:category.value,p_brand:brand.value,p_model:model.value,p_description:desc.value,p_sku:sku.value,p_unit:unit.value,p_image_url:image.value});if(error)throw error;status("Product details saved.","success");await load();}catch(e){status(e.message||"Could not save details.","error");}finally{save.disabled=false;}};buttons.append(save);
    const price=field(details,"Selling price (NGN)",p.selling_price??"","number");price.min="0";price.step="0.01";
-   const stock=field(details,"Stock quantity",p.stock_quantity,"number");stock.min="0";stock.step="1";
+   const stock=field(details,"Stock quantity (controlled by posted stock movements)",p.stock_quantity,"number");stock.min="0";stock.step="1";stock.readOnly=true;stock.setAttribute("aria-readonly","true");
    const min=field(details,"Minimum stock level",p.min_stock_level,"number");min.min="0";min.step="1";
-   price.required=true;stock.required=true;min.required=true;const savePrice=el("button","","Save Selling Price");savePrice.onclick=async()=>{const nextPrice=Number(price.value);if(price.value===""||!Number.isFinite(nextPrice)||nextPrice<=0){status("Enter a positive selling price greater than zero.","error");return;}const oldPrice=Number(p.selling_price||0);if(nextPrice===oldPrice){status("No selling-price change detected.");return;}if(!(await ftConfirm("Change the customer selling price for "+p.name+" from "+money(oldPrice)+" to "+money(nextPrice)+"? This change will be recorded in the administrative audit log.","Confirm Price Change",false)))return;savePrice.disabled=true;try{const {error}=await db.rpc("catalogue_update_selling_price",{p_product_id:p.id,p_selling_price:nextPrice});if(error)throw error;status("Selling price updated and audit event recorded.","success");await load();}catch(e){status(e.message||"Price update failed.","error");}finally{savePrice.disabled=false;}};buttons.append(savePrice);
-   const saveStock=el("button","","Save Stock");saveStock.onclick=async()=>{if(stock.value===""||min.value===""||!Number.isInteger(Number(stock.value))||!Number.isInteger(Number(min.value))||Number(stock.value)<0||Number(min.value)<0){status("Enter valid non-negative whole-number stock values.","error");return;}saveStock.disabled=true;try{const {error}=await db.rpc("catalogue_update_stock",{p_product_id:p.id,p_stock_quantity:Number(stock.value),p_min_stock_level:Number(min.value)});if(error)throw error;status("Stock levels updated.","success");await load();}catch(e){status(e.message||"Stock update failed.","error");}finally{saveStock.disabled=false;}};buttons.append(saveStock);
+   price.required=true;min.required=true;const savePrice=el("button","","Save Selling Price");savePrice.onclick=async()=>{const nextPrice=Number(price.value);if(price.value===""||!Number.isFinite(nextPrice)||nextPrice<=0){status("Enter a positive selling price greater than zero.","error");return;}const oldPrice=Number(p.selling_price||0);if(nextPrice===oldPrice){status("No selling-price change detected.");return;}if(!(await ftConfirm("Change the customer selling price for "+p.name+" from "+money(oldPrice)+" to "+money(nextPrice)+"? This change will be recorded in the administrative audit log.","Confirm Price Change",false)))return;savePrice.disabled=true;try{const {error}=await db.rpc("catalogue_update_selling_price",{p_product_id:p.id,p_selling_price:nextPrice});if(error)throw error;status("Selling price updated and audit event recorded.","success");await load();}catch(e){status(e.message||"Price update failed.","error");}finally{savePrice.disabled=false;}};buttons.append(savePrice);
+   const saveStock=el("button","","Save Minimum Stock Level");saveStock.onclick=async()=>{if(min.value===""||!Number.isInteger(Number(min.value))||Number(min.value)<0){status("Enter a valid non-negative whole-number minimum stock level.","error");return;}saveStock.disabled=true;try{const {error}=await db.rpc("catalogue_update_stock",{p_product_id:p.id,p_stock_quantity:Number(p.stock_quantity),p_min_stock_level:Number(min.value)});if(error)throw error;status("Minimum stock level updated. Quantity remains controlled by the stock ledger.","success");await load();}catch(e){status(e.message||"Minimum stock update failed.","error");}finally{saveStock.disabled=false;}};buttons.append(saveStock);
    const active=el("button",p.is_active?"danger":"",p.is_active?"Deactivate Product":"Activate Product");active.onclick=async()=>{if(!(await ftConfirm(p.is_active?"Are you sure you want to deactivate this product?":"Are you sure you want to activate this product?",p.is_active?"Deactivate Product":"Activate Product",p.is_active)))return;active.disabled=true;try{const {error}=await db.rpc("catalogue_set_product_active",{p_product_id:p.id,p_is_active:!p.is_active});if(error)throw error;status("Product status updated.","success");await load();}catch(e){status(e.message||"Status update failed.","error");}finally{active.disabled=false;}};buttons.append(active);
    card.append(buttons);
   }else card.append(el("p","muted","Read-only preview."));
@@ -113,11 +113,11 @@ $("createProductForm").addEventListener("submit",async event=>{
    p_sku:$("newSku").value.trim(),
    p_unit:$("newUnit").value,
    p_image_url:$("newImage").value.trim(),
-   p_stock_quantity:Number($("newStock").value),
+   p_stock_quantity:0,
    p_min_stock_level:Number($("newMinStock").value)
   });
   if(error)throw error;
-  $("createProductForm").reset();$("newStock").value="0";$("newMinStock").value="0";
+  $("createProductForm").reset();$("newMinStock").value="0";
   status("Product created as inactive. Supplier pricing must be completed before activation.","success");
   await load();
  }catch(e){status(e.message||"Could not create product.","error");}
