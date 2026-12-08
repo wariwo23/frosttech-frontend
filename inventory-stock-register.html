@@ -101,7 +101,7 @@ function renderOpeningDrafts(drafts,itemMap,documents){
   const blank=node("option","Select supporting evidence");blank.value="";doc.append(blank);
   documents.forEach(d=>{const label=(d.document_name||d.document_type)+(d.external_reference?" · "+d.external_reference:"")+(d.document_date?" · "+d.document_date:"");const op=node("option",label);op.value=d.id;doc.append(op);});
   doc.value=m.supporting_document_id||"";docCell.append(doc);
-  const noteCell=node("td"),notes=node("textarea");notes.value=m.notes||"";notesCell.append(notes);
+  const noteCell=node("td"),notes=node("textarea");notes.value=m.notes||"";noteCell.append(notes);
   const actions=node("td"),save=node("button","Save Evidence & Quantity"),post=node("button","Post Opening Balance");post.className="secondary";
   save.onclick=async()=>{
    if(qty.value===""||!Number.isInteger(Number(qty.value))||Number(qty.value)<0){setStatus("Enter a valid non-negative whole-number quantity.","error");return;}
