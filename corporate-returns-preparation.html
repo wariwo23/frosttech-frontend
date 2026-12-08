@@ -69,6 +69,17 @@ main{max-width:1180px;margin:auto;padding:20px 16px 50px}.card{background:#fff;b
 <div class="actions"><button id="linkCacCertificate" type="button">Link archived CAC certificate</button></div>
 <div id="corporateIdentityLinkStatus" class="status" role="status">The archived CAC certificate is awaiting profile linkage.</div>
 </section>
+<section class="card" id="corporateRegistersCard">
+<h2>Corporate Registers</h2>
+<p class="muted">Read-only Super Administrator view of the shareholder, director and Persons with Significant Control (PSC) records indexed from the CAC-certified Status Report dated 13 November 2026. The underlying registers remain authoritative; changes must be made through their controlled source workflow.</p>
+<div id="corporateRegistersStatus" class="status" role="status">Loading corporate registers…</div>
+<h3>Shareholder Register</h3>
+<div class="table-wrap"><table style="min-width:0"><thead><tr><th>Member</th><th>Share class</th><th>Shares held</th><th>Holding</th><th>Allotment date</th><th>Status</th><th>Supporting evidence</th></tr></thead><tbody id="corporateMemberRows"><tr><td colspan="7">Loading…</td></tr></tbody></table></div>
+<h3>Director Register</h3>
+<div class="table-wrap"><table style="min-width:0"><thead><tr><th>Director</th><th>Office</th><th>Appointment date</th><th>Cessation date</th><th>Status</th><th>Supporting evidence</th></tr></thead><tbody id="corporateOfficerRows"><tr><td colspan="6">Loading…</td></tr></tbody></table></div>
+<h3>Persons with Significant Control (PSC) Register</h3>
+<div class="table-wrap"><table style="min-width:0"><thead><tr><th>Beneficial owner</th><th>Ownership basis</th><th>Ownership</th><th>Effective from</th><th>Verification</th><th>Control details</th><th>Supporting evidence</th></tr></thead><tbody id="corporatePscRows"><tr><td colspan="7">Loading…</td></tr></tbody></table></div>
+</section>
 <div class="grid" id="metrics"></div>
 <section class="card" id="complianceCalendarCard">
 <h2>Statutory Obligations & Deadline Register</h2>
@@ -1178,6 +1189,38 @@ async function loadCorporateIdentity(){
   status.textContent="Corporate identity profile loaded. Evidence status: "+p.identity_verification_status+".";
  }catch(e){status.textContent="Corporate identity profile could not be loaded: "+(e.message||"Access denied.");}
 }
+async function loadCorporateRegisters(){
+ const status=field("corporateRegistersStatus");
+ const memberRows=field("corporateMemberRows"),officerRows=field("corporateOfficerRows"),pscRows=field("corporatePscRows");
+ status.textContent="Loading protected shareholder, director and PSC registers…";
+ try{
+  const [members,officers,psc]=await Promise.all([
+   db.from("ft_corporate_members").select("id,member_name,member_type,shares_held,share_class,percentage_holding,allotment_date,transfer_or_cessation_date,status,supporting_document_id").order("allotment_date",{ascending:true}),
+   db.from("ft_corporate_officers").select("id,full_name,office_role,appointment_date,cessation_date,status,supporting_document_id").order("appointment_date",{ascending:true}),
+   db.from("ft_beneficial_ownership_records").select("id,beneficial_owner_name,ownership_basis,ownership_percentage,control_description,effective_from,effective_to,verification_status,supporting_document_id").order("effective_from",{ascending:true})
+  ]);
+  for(const result of [members,officers,psc])if(result.error)throw result.error;
+  const all=[...(members.data||[]),...(officers.data||[]),...(psc.data||[])];
+  const documentIds=[...new Set(all.map(x=>x.supporting_document_id).filter(Boolean))];
+  let evidenceById={};
+  if(documentIds.length){
+   const {data,error}=await db.from("ft_bookkeeping_documents").select("id,external_reference,document_name").in("id",documentIds);
+   if(error)throw error;
+   evidenceById=Object.fromEntries((data||[]).map(x=>[x.id,x.external_reference||x.document_name||x.id]));
+  }
+  const evidence=id=>id?esc(evidenceById[id]||id):"Not linked";
+  const empty=(n,message)=>'<tr><td colspan="'+n+'">'+message+'</td></tr>';
+  memberRows.innerHTML=(members.data||[]).length?(members.data||[]).map(x=>'<tr><td>'+esc(x.member_name)+'</td><td>'+esc(x.share_class)+'</td><td>'+Number(x.shares_held||0).toLocaleString("en-NG")+'</td><td>'+Number(x.percentage_holding||0).toLocaleString("en-NG")+'%</td><td>'+esc(x.allotment_date)+'</td><td>'+esc(x.status)+'</td><td>'+evidence(x.supporting_document_id)+'</td></tr>').join(""):empty(7,"No shareholder records are currently registered.");
+  officerRows.innerHTML=(officers.data||[]).length?(officers.data||[]).map(x=>'<tr><td>'+esc(x.full_name)+'</td><td>'+esc(x.office_role)+'</td><td>'+esc(x.appointment_date)+'</td><td>'+esc(x.cessation_date||"—")+'</td><td>'+esc(x.status)+'</td><td>'+evidence(x.supporting_document_id)+'</td></tr>').join(""):empty(6,"No director or officer records are currently registered.");
+  pscRows.innerHTML=(psc.data||[]).length?(psc.data||[]).map(x=>'<tr><td>'+esc(x.beneficial_owner_name)+'</td><td>'+esc(x.ownership_basis)+'</td><td>'+Number(x.ownership_percentage||0).toLocaleString("en-NG")+'%</td><td>'+esc(x.effective_from)+'</td><td>'+esc(x.verification_status)+'</td><td>'+esc(x.control_description)+'</td><td>'+evidence(x.supporting_document_id)+'</td></tr>').join(""):empty(7,"No PSC records are currently registered.");
+  status.textContent="Corporate registers loaded: "+(members.data||[]).length+" shareholder record(s), "+(officers.data||[]).length+" director / officer record(s), and "+(psc.data||[]).length+" PSC record(s). Read-only view.";
+ }catch(e){
+  status.textContent="Corporate registers could not be loaded: "+(e.message||"Super Administrator access required.");
+  memberRows.innerHTML='<tr><td colspan="7">Register unavailable. Refresh or verify Super Administrator access.</td></tr>';
+  officerRows.innerHTML='<tr><td colspan="6">Register unavailable. Refresh or verify Super Administrator access.</td></tr>';
+  pscRows.innerHTML='<tr><td colspan="7">Register unavailable. Refresh or verify Super Administrator access.</td></tr>';
+ }
+}
 async function linkArchivedCacCertificate(){
  const button=field("linkCacCertificate"), status=field("corporateIdentityLinkStatus");
  if(!corporateIdentityProfileId){status.textContent="Load the corporate identity profile before linking evidence.";return;}
@@ -1227,6 +1270,7 @@ async function loadComplianceEscalations(){
 async function load(){
  reportStatus.textContent="Loading governance and statutory records…";
  await loadCorporateIdentity();
+ await loadCorporateRegisters();
  const {data,error}=await db.rpc("ft_get_corporate_returns_preparation");
  if(error)throw error;
  rows=data||[];
