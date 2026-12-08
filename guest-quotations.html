@@ -1242,9 +1242,45 @@ function renderUnlockedQuotation(q) {
   const details = document.createElement("div");
   details.className = "details";
 
-  addDetail(details, "Product / Service", q.product_description);
-  addDetail(details, "Quantity", q.quantity);
-  addDetail(details, "Unit price", money(q.unit_price));
+  if (Array.isArray(q.items) && q.items.length) {
+    addText(details, "h4", "Quotation line items");
+    const orderedItems = q.items.slice().sort((left, right) =>
+      Number(left.sort_order ?? 0) - Number(right.sort_order ?? 0)
+    );
+    orderedItems.forEach((item, index) => {
+      const block = document.createElement("section");
+      block.className = "guest-alternative-item";
+      addText(block, "h4", item.description || ("Quotation item " + (index + 1)));
+      if (item.item_type) appendGuestField(block, "Item type", item.item_type);
+      if (item.specifications && typeof item.specifications === "object" &&
+          Object.keys(item.specifications).length) {
+        appendGuestField(
+          block,
+          "Specifications",
+          Object.entries(item.specifications)
+            .map(([key, value]) => key.replaceAll("_", " ") + ": " + String(value))
+            .join("; ")
+        );
+      }
+      appendGuestField(block, "Quantity", item.quantity);
+      if (item.unit) appendGuestField(block, "Unit", item.unit);
+      appendGuestField(block, "Unit price", money(item.unit_price));
+      appendGuestField(block, "Line total", money(item.line_total));
+      if (item.source_proposal_id) {
+        addText(block, "p", "Customer-approved alternative item", "guest-alternative-note");
+      }
+      if (item.replaces_item_id) {
+        addText(block, "p", "This item replaces a specified line item; the original request remains preserved.", "guest-alternative-note");
+      }
+      details.appendChild(block);
+    });
+  } else {
+    // Retain support for historical quotations created before line-item records.
+    addDetail(details, "Product / Service", q.product_description);
+    addDetail(details, "Quantity", q.quantity);
+    addDetail(details, "Unit price", money(q.unit_price));
+  }
+
   addDetail(details, "Subtotal", money(q.subtotal));
   addDetail(details, "Additional charges", money(q.additional_charges));
   addDetail(details, "Discount", money(q.discount));
