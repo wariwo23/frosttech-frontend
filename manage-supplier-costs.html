@@ -180,14 +180,13 @@
           <thead>
             <tr>
               <th>Supplier</th>
-              <th>Cost</th>
-              <th>Selling price</th>
+              <th>Supplier Cost</th>
               <th>Status</th>
               <th>Action</th>
             </tr>
           </thead>
           <tbody id="costRows">
-            <tr><td colspan="5">Select a product to view saved costs.</td></tr>
+            <tr><td colspan="4">Select a product to view saved costs.</td></tr>
           </tbody>
         </table>
       </div>
@@ -318,7 +317,7 @@
       $("costRows").replaceChildren();
       const row = document.createElement("tr");
       const cell = document.createElement("td");
-      cell.colSpan = 5;
+      cell.colSpan = 4;
       cell.textContent = "No products available.";
       row.appendChild(cell);
       $("costRows").appendChild(row);
@@ -373,9 +372,6 @@
       const costCell = document.createElement("td");
       costCell.textContent = money(cost.supplier_cost);
 
-      const priceCell = document.createElement("td");
-      priceCell.textContent = money(product?.selling_price);
-
       const statusCell = document.createElement("td");
       statusCell.textContent = !cost.supplier_id ? "General product cost" : (cost.is_selected ? "Selected" : "Alternative");
       if (cost.is_selected) statusCell.className = "selected";
@@ -394,7 +390,7 @@
         actionCell.appendChild(button);
       }
 
-      [supplierCell, costCell, priceCell, statusCell, actionCell]
+      [supplierCell, costCell, statusCell, actionCell]
         .forEach(cell => row.appendChild(cell));
 
       body.appendChild(row);
