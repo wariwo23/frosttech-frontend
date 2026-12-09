@@ -581,7 +581,7 @@
 
   $("supplierCost").addEventListener("input", updatePreview);
   $("saveCostButton").addEventListener("click", saveCost);
-  $("refreshButton").addEventListener("click", refreshAll);
+  $("refreshButton").addEventListener("click", () => window.location.reload());
   $("printCosts").addEventListener("click", () => window.print());
   $("confirmCancel").addEventListener("click", closeSupplierConfirmation);
   $("confirmProceed").addEventListener("click", confirmSupplierSelection);
