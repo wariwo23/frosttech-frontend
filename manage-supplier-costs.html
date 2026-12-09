@@ -167,6 +167,7 @@
         Supplier cost is an internal procurement figure. It is never displayed to customers. Public product pages display “Price on request”. Delivery and other charges are handled separately during quotation.
       </p>
       <button id="saveCostButton" type="button">Save Supplier Cost</button>
+      <button id="cancelEditButton" type="button" class="secondary hidden">Cancel Edit</button>
     </section>
 
     <section class="panel">
@@ -217,6 +218,7 @@
   let costs = [];
   let busy = false;
   let pendingSupplierId = null;
+  let editingCostId = null;
 
   function notify(message, type = "") {
     $("notice").textContent = message;
@@ -245,11 +247,14 @@
     busy = value;
     [
       "loginButton", "refreshButton", "saveCostButton",
-      "signOutButton", "productSelect", "supplierSelect",
-      "confirmCancel", "confirmProceed"
+      "signOutButton", "confirmCancel", "confirmProceed", "cancelEditButton"
     ].forEach(id => {
       $(id).disabled = value;
     });
+    $("productSelect").disabled = value || !!editingCostId;
+    $("supplierSelect").disabled = value || !!editingCostId;
+    $("saveCostButton").disabled = value; 
+    $("cancelEditButton").disabled = value;
 
     document.querySelectorAll(".select-cost-button").forEach(button => {
       button.disabled = value;
@@ -377,10 +382,21 @@
       if (cost.is_selected) statusCell.className = "selected";
 
       const actionCell = document.createElement("td");
+      const editButton = document.createElement("button");
+      editButton.type = "button";
+      editButton.className = "edit-cost-button";
+      editButton.textContent = "Edit Cost";
+      editButton.addEventListener("click", () => beginEditCost(cost));
+      actionCell.appendChild(editButton);
+
       if (!cost.supplier_id) {
-        actionCell.textContent = "No supplier assigned";
+        const status = document.createElement("span");
+        status.textContent = "No supplier assigned";
+        actionCell.appendChild(status);
       } else if (cost.is_selected) {
-        actionCell.textContent = "Current supplier";
+        const status = document.createElement("span");
+        status.textContent = "Current supplier";
+        actionCell.appendChild(status);
       } else {
         const button = document.createElement("button");
         button.type = "button";
@@ -395,6 +411,36 @@
 
       body.appendChild(row);
     });
+  }
+
+  function beginEditCost(cost) {
+    if (busy) return;
+    const product = selectedProduct();
+    if (!product || cost.product_id !== product.id) {
+      notify("Select the product that owns this cost before editing.", "error");
+      return;
+    }
+    editingCostId = cost.id;
+    $("supplierSelect").value = cost.supplier_id || "";
+    $("supplierCost").value = cost.supplier_cost;
+    $("saveCostButton").textContent = "Save Changes";
+    $("cancelEditButton").classList.remove("hidden");
+    $("productSelect").disabled = true;
+    $("supplierSelect").disabled = true;
+    updatePreview();
+    notify("Editing the saved cost for " + product.name + ". The existing supplier link will be preserved.", "");
+    $("supplierCost").focus();
+  }
+
+  function cancelEditCost() {
+    editingCostId = null;
+    $("supplierCost").value = "";
+    $("saveCostButton").textContent = "Save Supplier Cost";
+    $("cancelEditButton").classList.add("hidden");
+    $("productSelect").disabled = busy;
+    $("supplierSelect").disabled = busy;
+    updatePreview();
+    notify("Cost editing cancelled.");
   }
 
   async function saveCost() {
@@ -420,10 +466,15 @@
 
       if (error) throw error;
 
+      editingCostId = null;
       $("supplierCost").value = "";
+      $("saveCostButton").textContent = "Save Supplier Cost";
+      $("cancelEditButton").classList.add("hidden");
+      $("productSelect").disabled = false;
+      $("supplierSelect").disabled = false;
       updatePreview();
       await loadProducts();
-      notify("Supplier cost saved successfully.", "success");
+      notify("Supplier cost " + (editingCostId ? "updated" : "saved") + " successfully.", "success");
     } catch (error) {
       notify("Could not save supplier cost: " + error.message, "error");
     } finally {
@@ -576,6 +627,7 @@
 
   $("supplierCost").addEventListener("input", updatePreview);
   $("saveCostButton").addEventListener("click", saveCost);
+  $("cancelEditButton").addEventListener("click", cancelEditCost);
   $("refreshButton").addEventListener("click", () => window.location.reload());
   $("printCosts").addEventListener("click", () => window.print());
   $("confirmCancel").addEventListener("click", closeSupplierConfirmation);
