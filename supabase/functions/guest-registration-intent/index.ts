@@ -15,6 +15,18 @@ function json(body: Record<string, unknown>, status = 200, origin: string | null
 function clean(value: unknown, max: number): string {
   return typeof value === "string" ? value.trim().slice(0, max) : "";
 }
+
+async function rateKey(value: string, secret: string): Promise<string> {
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret),
+    { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const signature = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(signature)).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+function trustedClientIp(req: Request): string | null {
+  const value = req.headers.get("cf-connecting-ip") || req.headers.get("x-real-ip");
+  return value && value.length <= 100 ? value.trim() : null;
+}
+
 async function sha256(value: string): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
   return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, "0")).join("");
@@ -43,7 +55,7 @@ Deno.serve(async (req: Request) => {
   if (!fullName || !phone || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json({ error: "Please provide a valid name, phone number and email address." }, 400, origin);
   const admin = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
   try {
-    // Limit repeated registration-proof creation for the same email address.
+    // Preserve the existing email cap and add a private, HMAC-keyed IP cap.
     const { count, error: rateError } = await admin
       .from("guest_registration_intents")
       .select("id", { count: "exact", head: true })
@@ -52,6 +64,16 @@ Deno.serve(async (req: Request) => {
     if (rateError) throw rateError;
     if ((count ?? 0) >= 3) {
       return json({ error: "Too many Guest registration attempts for this email. Please wait 30 minutes and try again." }, 429, origin);
+    }
+    const ip = trustedClientIp(req);
+    if (ip) {
+      const ipHash = await rateKey("guest-registration:" + ip, SUPABASE_SERVICE_ROLE_KEY);
+      const { data: ipAllowed, error: ipRateError } = await admin.rpc("consume_frosttech_edge_rate_limit", {
+        p_endpoint: "guest_registration_intent", p_key_hash: ipHash,
+        p_limit: 10, p_window_seconds: 1800
+      });
+      if (ipRateError || typeof ipAllowed !== "boolean") throw ipRateError || new Error("IP rate limit unavailable");
+      if (!ipAllowed) return json({ error: "Too many Guest registration attempts from this connection. Please wait 30 minutes and try again." }, 429, origin);
     }
 
     const token = crypto.randomUUID() + "." + crypto.randomUUID();
