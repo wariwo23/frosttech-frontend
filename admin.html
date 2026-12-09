@@ -6708,7 +6708,7 @@ window.renderPayments = function renderPayments(payments) {
     }
   }
 
-  document.getElementById("ftRefreshNotifications")?.addEventListener("click", refresh);
+  document.getElementById("ftRefreshNotifications")?.addEventListener("click", () => {\n    closeRecovery();\n    setStatus("");\n    refresh();\n  });
   document.getElementById("ftCancelRecovery")?.addEventListener("click", closeRecovery);
   panel?.addEventListener("click", event => {
     if (event.target === panel) closeRecovery();
