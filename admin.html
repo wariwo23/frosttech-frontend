@@ -6449,10 +6449,11 @@ window.renderProducts = function renderProducts() {
     const container = $("productList");
     if (!container) return;
     if (!currentProducts.length) { container.innerHTML = "<p>No products found.</p>"; return; }
-    const rows = currentProducts.map((p) => `<tr>
-        <td class="product-image-cell">${p.image_url
-            ? `<img class="product-list-thumbnail" src="${escapeHtml(p.image_url)}" alt="${escapeHtml(p.name || "Product image")}" onerror="this.hidden=true;this.nextElementSibling.hidden=false"><span class="product-image-fallback" hidden>Image unavailable</span>`
-            : `<span class="product-image-fallback">No image</span>`}</td>
+
+    const rows = currentProducts.map((p, index) => `<tr>
+        <td class="product-image-cell" data-product-image-index="${index}">${p.image_url
+            ? '<span class="product-image-fallback">Loading image…</span>'
+            : '<span class="product-image-fallback">No image</span>'}</td>
         <td>${escapeHtml(p.name || "")}</td>
         <td>${escapeHtml(p.category || "")}</td>
         <td>${escapeHtml(productCategories.find(item => item.id === p.subcategory_id)?.name || "—")}</td>
@@ -6463,6 +6464,30 @@ window.renderProducts = function renderProducts() {
         <td><div class="record-actions">${ftViewRecord("product", p.id)}<button type="button" class="edit-product" data-id="${escapeHtml(p.id)}">Edit Product</button><button type="button" class="toggle-product" data-id="${escapeHtml(p.id)}" data-active="${p.is_active ? "true" : "false"}">${p.is_active ? "Deactivate" : "Activate"}</button></div></td>
     </tr>`);
     container.innerHTML = ftAdminTable(["Image", "Product", "Category", "Subcategory", "Brand", "Selling Price", "Stock", "Visibility", "Actions"], rows);
+
+    // Assign saved image URLs as DOM properties, rather than interpolating them
+    // into HTML attributes. This safely preserves query strings and URL encoding.
+    container.querySelectorAll("[data-product-image-index]").forEach((cell) => {
+        const index = Number(cell.getAttribute("data-product-image-index"));
+        const product = currentProducts[index];
+        if (!product?.image_url) return;
+
+        const image = document.createElement("img");
+        image.className = "product-list-thumbnail";
+        image.alt = product.name || "Product image";
+        image.loading = "lazy";
+        image.addEventListener("error", () => {
+            const fallback = document.createElement("span");
+            fallback.className = "product-image-fallback";
+            fallback.textContent = "Image unavailable";
+            cell.replaceChildren(fallback);
+        }, { once: true });
+        image.addEventListener("load", () => {
+            image.dataset.loaded = "true";
+        }, { once: true });
+        cell.replaceChildren(image);
+        image.src = product.image_url;
+    });
 };
 
 window.renderCustomerRequests = function renderCustomerRequests() {
