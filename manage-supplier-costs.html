@@ -151,7 +151,7 @@
       <p class="muted">
         A general product cost can be saved without assigning a supplier.
         If you choose a supplier, it must be active, verified and approved.
-        Saving a cost never changes the customer selling price.
+        Supplier cost is an internal procurement figure only. The public catalogue always displays “Price on request”.
       </p>
       <label for="supplierSelect">Eligible supplier</label>
       <select id="supplierSelect">
@@ -162,9 +162,9 @@
       <input id="supplierCost" type="number" min="0.01" step="0.01"
              inputmode="decimal" placeholder="Enter verified supplier cost">
 
-      <div id="pricePreview" class="price">Existing customer selling price remains unchanged.</div>
+      <div id="pricePreview" class="price">Public catalogue display: Price on request.</div>
       <p class="muted">
-        Supplier cost is recorded separately. Selecting a supplier does not change the customer selling price. Delivery and other charges are separate.
+        Supplier cost is an internal procurement figure. It is never displayed to customers. Public product pages display “Price on request”. Delivery and other charges are handled separately during quotation.
       </p>
       <button id="saveCostButton" type="button">Save Supplier Cost</button>
     </section>
@@ -262,9 +262,9 @@
     const cost = Number(raw);
     $("pricePreview").textContent =
       raw !== "" && Number.isFinite(cost) && cost > 0
-        ? "Recorded supplier cost: " + money(cost) +
-          " | Existing customer selling price remains unchanged."
-        : "Existing customer selling price remains unchanged.";
+        ? "Supplier cost to be recorded internally: " + money(cost) +
+          " | Public catalogue display: Price on request."
+        : "Public catalogue display: Price on request.";
   }
 
   async function loadSuppliers() {
@@ -337,8 +337,8 @@
     }
 
     $("productInfo").textContent =
-      "Current selling price: " + money(product.selling_price) +
-      " | Current supplier: " +
+      "Internal product record loaded. Public catalogue display: Price on request." +
+      " | Current supplier: "
       (product.supplier_id ? supplierName(product.supplier_id) : "Not assigned");
 
     const { data, error } = await db.rpc("admin_list_product_supplier_costs", {
@@ -447,7 +447,7 @@
     $("confirmMessage").textContent =
       "Are you sure you want to select " + supplierName(supplierId) +
       " as the current supplier for this product? The existing customer " +
-      "selling price will remain unchanged.";
+      "Public catalogue display will remain Price on request.";
 
     $("confirmOverlay").classList.remove("hidden");
   }
@@ -480,7 +480,7 @@
 
       closeSupplierConfirmation();
       await loadProducts();
-      notify("Supplier selected. The existing customer selling price was preserved: " + money(data) + ".", "success");
+      notify("Supplier assignment updated. Public catalogue display remains Price on request.", "success");
     } catch (error) {
       closeSupplierConfirmation();
       notify("Could not select supplier: " + error.message, "error");
