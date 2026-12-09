@@ -1165,6 +1165,53 @@ footer {
 }
 
 .ft-modal-backdrop{position:fixed;inset:0;background:rgba(4,20,38,.65);z-index:10000;display:flex;align-items:center;justify-content:center;padding:18px}.ft-modal-backdrop.hidden{display:none}.ft-modal{width:min(100%,440px);background:#fff;border-radius:12px;padding:22px;box-shadow:0 18px 55px rgba(0,0,0,.28)}.ft-modal h3{color:#123b63;margin-top:0}.ft-modal-actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-top:18px}#employeeRecordsTable,#administratorAccountsTable{overflow-x:auto;margin-top:14px}#employeeRecordsTable table,#administratorAccountsTable table{width:100%;border-collapse:collapse;min-width:680px}#employeeRecordsTable th,#employeeRecordsTable td,#administratorAccountsTable th,#administratorAccountsTable td{padding:9px;border-bottom:1px solid #dbe3eb;text-align:left;vertical-align:top}#employeeRecordsTable td button{margin:3px}</style>
+
+/* PRODUCT IMAGE VISIBILITY IN PRODUCT MANAGEMENT */
+.product-image-cell { min-width: 92px; }
+.product-list-thumbnail {
+    display: block;
+    width: 76px;
+    height: 66px;
+    object-fit: contain;
+    padding: 4px;
+    border: 1px solid #dce5ee;
+    border-radius: 8px;
+    background: #fff;
+}
+.product-image-fallback {
+    display: inline-flex;
+    width: 76px;
+    min-height: 56px;
+    align-items: center;
+    justify-content: center;
+    padding: 6px;
+    border: 1px dashed #b8c7d6;
+    border-radius: 8px;
+    background: #f7faff;
+    color: #596579;
+    font-size: 11px;
+    text-align: center;
+}
+.product-image-preview {
+    margin: 10px 0;
+    padding: 12px;
+    border: 1px solid #dce5ee;
+    border-radius: 9px;
+    background: #f8fbfe;
+}
+.product-image-preview-label { margin: 0 0 8px; font-size: 13px; color: #40556b; }
+.product-image-preview-img {
+    display: block;
+    max-width: 100%;
+    width: 180px;
+    max-height: 150px;
+    object-fit: contain;
+    padding: 5px;
+    border: 1px solid #dce5ee;
+    border-radius: 8px;
+    background: #fff;
+}
+
 </head>
 
 <body>
@@ -1462,6 +1509,8 @@ footer {
 
     <label for="productImage">Product Image</label>
     <input id="productImage" type="file" accept="image/*">
+    <div id="productImagePreview" class="product-image-preview" aria-live="polite"></div>
+    <small>When editing, the current saved image appears here. Choose a new file only if you want to replace it.</small>
 
     <label for="productActive">Catalogue Visibility</label>
     <select id="productActive">
@@ -2755,6 +2804,30 @@ async function hasApprovedSelectedPricing(product) {
     );
 }
 
+function setProductImagePreview(imageUrl) {
+    const container = $("productImagePreview");
+    if (!container) return;
+    container.replaceChildren();
+
+    const label = document.createElement("p");
+    label.className = "product-image-preview-label";
+    label.textContent = imageUrl ? "Current saved product image" : "No image is currently saved for this product.";
+    container.appendChild(label);
+
+    if (!imageUrl) return;
+
+    const image = document.createElement("img");
+    image.className = "product-image-preview-img";
+    image.alt = "Current saved product image";
+    image.src = imageUrl;
+    image.addEventListener("error", () => {
+        image.hidden = true;
+        label.textContent = "The saved image URL could not be loaded. Choose a JPG, PNG or WEBP file below to replace it.";
+        label.classList.add("warning-message");
+    }, { once: true });
+    container.appendChild(image);
+}
+
 function editProduct(id) {
     const product = currentProducts.find((item) => item.id === id);
 
@@ -2776,6 +2849,7 @@ function editProduct(id) {
     $("productStock").value = product.stock_quantity ?? 0;
     $("productMinStock").value = product.min_stock_level ?? 0;
     $("productActive").value = product.is_active === true ? "true" : "false";
+    setProductImagePreview(product.image_url || null);
 
     showMessage(
         "productMessage",
@@ -2803,6 +2877,7 @@ function resetProductForm() {
     $("productStock").value = "0";
     $("productMinStock").value = "0";
     $("productImage").value = "";
+    setProductImagePreview(null);
     $("productActive").value = "false";
 
     showMessage("productMessage", "Product form cleared.", "info");
@@ -6373,8 +6448,20 @@ window.renderProducts = function renderProducts() {
     const container = $("productList");
     if (!container) return;
     if (!currentProducts.length) { container.innerHTML = "<p>No products found.</p>"; return; }
-    const rows = currentProducts.map((p) => `<tr><td>${escapeHtml(p.name || "")}</td><td>${escapeHtml(p.category || "")}</td><td>${escapeHtml(productCategories.find(item => item.id === p.subcategory_id)?.name || "—")}</td><td>${escapeHtml(p.brand || "Not specified")}</td><td>${Number(p.selling_price) > 0 ? money(p.selling_price) : "Not yet priced"}</td><td>${escapeHtml(p.stock_quantity ?? 0)}</td><td>${p.is_active ? badge("active") : badge("inactive")}</td><td><div class="record-actions">${ftViewRecord("product", p.id)}<button type="button" class="edit-product" data-id="${escapeHtml(p.id)}">Edit Product</button><button type="button" class="toggle-product" data-id="${escapeHtml(p.id)}" data-active="${p.is_active ? "true" : "false"}">${p.is_active ? "Deactivate" : "Activate"}</button></div></td></tr>`);
-    container.innerHTML = ftAdminTable(["Product", "Category", "Subcategory", "Brand", "Selling Price", "Stock", "Visibility", "Actions"], rows);
+    const rows = currentProducts.map((p) => `<tr>
+        <td class="product-image-cell">${p.image_url
+            ? `<img class="product-list-thumbnail" src="${escapeHtml(p.image_url)}" alt="${escapeHtml(p.name || "Product image")}" onerror="this.hidden=true;this.nextElementSibling.hidden=false"><span class="product-image-fallback" hidden>Image unavailable</span>`
+            : `<span class="product-image-fallback">No image</span>`}</td>
+        <td>${escapeHtml(p.name || "")}</td>
+        <td>${escapeHtml(p.category || "")}</td>
+        <td>${escapeHtml(productCategories.find(item => item.id === p.subcategory_id)?.name || "—")}</td>
+        <td>${escapeHtml(p.brand || "Not specified")}</td>
+        <td>${Number(p.selling_price) > 0 ? money(p.selling_price) : "Not yet priced"}</td>
+        <td>${escapeHtml(p.stock_quantity ?? 0)}</td>
+        <td>${p.is_active ? badge("active") : badge("inactive")}</td>
+        <td><div class="record-actions">${ftViewRecord("product", p.id)}<button type="button" class="edit-product" data-id="${escapeHtml(p.id)}">Edit Product</button><button type="button" class="toggle-product" data-id="${escapeHtml(p.id)}" data-active="${p.is_active ? "true" : "false"}">${p.is_active ? "Deactivate" : "Activate"}</button></div></td>
+    </tr>`);
+    container.innerHTML = ftAdminTable(["Image", "Product", "Category", "Subcategory", "Brand", "Selling Price", "Stock", "Visibility", "Actions"], rows);
 };
 
 window.renderCustomerRequests = function renderCustomerRequests() {
