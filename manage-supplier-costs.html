@@ -450,6 +450,7 @@
     const supplierId = $("supplierSelect").value || null;
     const raw = $("supplierCost").value;
     const cost = Number(raw);
+    const wasEditing = !!editingCostId;
 
     if (!product) return notify("Select a product first.", "error");
     if (raw === "" || !Number.isFinite(cost) || cost <= 0) {
@@ -474,7 +475,7 @@
       $("supplierSelect").disabled = false;
       updatePreview();
       await loadProducts();
-      notify("Supplier cost " + (editingCostId ? "updated" : "saved") + " successfully.", "success");
+      notify("Supplier cost " + (wasEditing ? "updated" : "saved") + " successfully.", "success");
     } catch (error) {
       notify("Could not save supplier cost: " + error.message, "error");
     } finally {
