@@ -149,12 +149,13 @@
     <section class="panel">
       <h2>2. Save a supplier cost</h2>
       <p class="muted">
-        Only active, verified, approved suppliers are eligible.
-        Saving a cost does not select a different supplier automatically.
+        A general product cost can be saved without assigning a supplier.
+        If you choose a supplier, it must be active, verified and approved.
+        Saving a cost never changes the customer selling price.
       </p>
       <label for="supplierSelect">Eligible supplier</label>
       <select id="supplierSelect">
-        <option value="">Choose an eligible supplier</option>
+        <option value="">No supplier link — save a general product cost</option>
       </select>
 
       <label for="supplierCost">Supplier cost (₦)</label>
@@ -238,7 +239,7 @@
 
   function supplierName(id) {
     const supplier = suppliers.find(s => s.id === id);
-    return supplier ? supplier.business_name : "Supplier";
+    return supplier ? supplier.business_name : "Unassigned / General cost";
   }
 
   function setBusy(value) {
@@ -279,14 +280,14 @@
     suppliers = data || [];
 
     const select = $("supplierSelect");
-    select.replaceChildren(new Option("Choose an eligible supplier", ""));
+    select.replaceChildren(new Option("No supplier link — general product cost", ""));
 
     suppliers.forEach(s => {
       select.add(new Option(s.business_name, s.id));
     });
 
     if (!suppliers.length) {
-      select.add(new Option("No eligible suppliers found", ""));
+      select.add(new Option("No eligible suppliers found — general cost remains available", ""));
     }
   }
 
@@ -367,7 +368,7 @@
     costs.forEach(cost => {
       const row = document.createElement("tr");
       const supplierCell = document.createElement("td");
-      supplierCell.textContent = supplierName(cost.supplier_id);
+      supplierCell.textContent = cost.supplier_id ? supplierName(cost.supplier_id) : "Unassigned / General cost";
 
       const costCell = document.createElement("td");
       costCell.textContent = money(cost.supplier_cost);
@@ -376,11 +377,13 @@
       priceCell.textContent = money(product?.selling_price);
 
       const statusCell = document.createElement("td");
-      statusCell.textContent = cost.is_selected ? "Selected" : "Alternative";
+      statusCell.textContent = !cost.supplier_id ? "General product cost" : (cost.is_selected ? "Selected" : "Alternative");
       if (cost.is_selected) statusCell.className = "selected";
 
       const actionCell = document.createElement("td");
-      if (cost.is_selected) {
+      if (!cost.supplier_id) {
+        actionCell.textContent = "No supplier assigned";
+      } else if (cost.is_selected) {
         actionCell.textContent = "Current supplier";
       } else {
         const button = document.createElement("button");
@@ -402,12 +405,11 @@
     if (busy) return;
 
     const product = selectedProduct();
-    const supplierId = $("supplierSelect").value;
+    const supplierId = $("supplierSelect").value || null;
     const raw = $("supplierCost").value;
     const cost = Number(raw);
 
     if (!product) return notify("Select a product first.", "error");
-    if (!supplierId) return notify("Select an eligible supplier.", "error");
     if (raw === "" || !Number.isFinite(cost) || cost <= 0) {
       return notify("Enter a valid supplier cost greater than zero.", "error");
     }
@@ -571,7 +573,8 @@
   });
 
   $("supplierSelect").addEventListener("change", () => {
-    const existing = costs.find(c => c.supplier_id === $("supplierSelect").value);
+    const selectedSupplierId = $("supplierSelect").value || null;
+    const existing = costs.find(c => (c.supplier_id || null) === selectedSupplierId);
     $("supplierCost").value = existing ? existing.supplier_cost : "";
     updatePreview();
   });
