@@ -62,6 +62,18 @@ function isValidEmail(value: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 }
 
+
+async function rateKey(value: string, secret: string): Promise<string> {
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret),
+    { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const signature = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(signature)).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+function trustedClientIp(req: Request): string | null {
+  const value = req.headers.get("cf-connecting-ip") || req.headers.get("x-real-ip");
+  return value && value.length <= 100 ? value.trim() : null;
+}
+
 function createAdminClient() {
   return createClient(
     SUPABASE_URL,
@@ -354,13 +366,43 @@ Deno.serve(async (req: Request) => {
         );
       }
 
-      const { data: quote, error } = await admin
-        .from("quote_requests")
-        .select(
-          "id, request_number, customer_name, customer_phone, customer_email, title, description, quantity, preferred_brand, budget, delivery_address",
-        )
-        .eq("request_number", requestNumber)
-        .maybeSingle();
+      // Only the trusted guest-submission function may use the service-role path.
+      // Registered customers must present their own valid session and own this request.
+      const authorization = req.headers.get("Authorization") ?? "";
+      const bearerMatch = authorization.match(/^Bearer\\s+(.+)$/i);
+      if (!bearerMatch || !bearerMatch[1].trim()) {
+        return jsonResponse({ error: "A verified customer session is required." }, 401, origin);
+      }
+      const accessToken = bearerMatch[1].trim();
+      let ownerId: string | null = null;
+      const isInternalServiceCall = accessToken === SUPABASE_SERVICE_ROLE_KEY;
+      if (!isInternalServiceCall) {
+        const userClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+          auth: { persistSession: false, autoRefreshToken: false },
+        });
+        const { data: { user }, error: authError } = await userClient.auth.getUser(accessToken);
+        if (authError || !user) return jsonResponse({ error: "Invalid or expired customer session." }, 401, origin);
+        ownerId = user.id;
+      }
+
+      const ip = trustedClientIp(req);
+      if (!isInternalServiceCall && ip) {
+        const ipHash = await rateKey("quote-notification:" + ip, SUPABASE_SERVICE_ROLE_KEY);
+        const { data: allowed, error: limitError } = await admin.rpc("consume_frosttech_edge_rate_limit", {
+          p_endpoint: "quote_notification", p_key_hash: ipHash, p_limit: 10, p_window_seconds: 900
+        });
+        if (limitError || typeof allowed !== "boolean") {
+          console.error("Quote notification rate limit unavailable:", limitError?.message);
+          return jsonResponse({ error: "Notification service is temporarily unavailable." }, 503, origin);
+        }
+        if (!allowed) return jsonResponse({ error: "Too many notification attempts. Please wait 15 minutes and try again." }, 429, origin);
+      }
+
+      let query = admin.from("quote_requests")
+        .select("id, request_number, customer_id, customer_name, customer_phone, customer_email, title, description, quantity, preferred_brand, budget, delivery_address")
+        .eq("request_number", requestNumber);
+      if (ownerId) query = query.eq("customer_id", ownerId);
+      const { data: quote, error } = await query.maybeSingle();
 
       if (error || !quote) {
         console.error("Quotation lookup failed:", error);
