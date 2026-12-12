@@ -112,6 +112,11 @@ async function initialise(){
  }catch(e){show(e.message||"Unable to verify access.","error");}
 }
 async function refreshDrafts(){
+ // Refresh the saved-draft list and clear any previous success/confirmation
+ // message without discarding unsaved entries in the quotation editor.
+ const result=$("result");
+ result.className="hidden";
+ result.replaceChildren();
  const box=$("draftList");box.textContent="Loading saved drafts…";
  try{
   const {data,error}=await db.functions.invoke("create-direct-quotation",{body:{action:"list_drafts"}});
