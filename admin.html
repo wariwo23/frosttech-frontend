@@ -1962,6 +1962,34 @@ function requirementsText(request) {
 async function refreshAllDashboardSections() {
     if (!currentAdmin) return;
 
+    const sectionMessageIds = [
+        "productMessage",
+        "requestMessage",
+        "directQuoteMessage",
+        "quotationMessage",
+        "supplierManagementMessage",
+        "advertiserMessage",
+        "paymentMessage"
+    ];
+
+    const clearSuccessfulSectionMessages = () => {
+        sectionMessageIds.forEach((id) => {
+            const target = el(id);
+            if (!target) return;
+
+            const status = String(target.className || "").toLowerCase();
+            if (
+                status.includes("success-message") ||
+                status.endsWith(" info") ||
+                status === "message info"
+            ) {
+                clearMessage(id);
+            }
+        });
+    };
+
+    clearSuccessfulSectionMessages();
+    clearMessage("message");
     showMessage("message", "Refreshing FrostTech administration data...", "info");
 
     const jobs = [
@@ -1976,15 +2004,28 @@ async function refreshAllDashboardSections() {
     ];
 
     const results = await Promise.allSettled(jobs);
-    const failed = results.filter((result) => result.status === "rejected");
+    const rejectedJobs = results.filter((result) => result.status === "rejected");
+    const sectionFailures = sectionMessageIds.filter((id) => {
+        const target = el(id);
+        if (!target) return false;
 
-    showMessage(
-        "message",
-        failed.length
-            ? "Refresh finished with one or more errors. Check the individual section messages."
-            : "Refresh requests completed. Check each section message for any data-loading warnings.",
-        failed.length ? "warning-message" : "info"
-    );
+        const status = String(target.className || "").toLowerCase();
+        return status.includes("error") || status.includes("warning");
+    });
+
+    const failed = rejectedJobs.length > 0 || sectionFailures.length > 0;
+
+    clearSuccessfulSectionMessages();
+
+    if (failed) {
+        showMessage(
+            "message",
+            "Refresh completed with one or more errors. Review the affected section messages.",
+            "warning"
+        );
+    } else {
+        clearMessage("message");
+    }
 }
 
 
