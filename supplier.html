@@ -443,6 +443,8 @@ function message(text, type = "info") {
   box.classList.remove("hidden");
 }
 
+function clearMessage() { const box=$("pageMessage"); box.textContent=""; box.className="message hidden"; }
+
 function money(value) {
   return new Intl.NumberFormat("en-NG", {
     style: "currency",
@@ -552,7 +554,7 @@ const { error } = await db.auth.resetPasswordForEmail(email, {
   
   $("returnButton").addEventListener("click", returnToLogin);
   $("logoutButton").addEventListener("click", logoutSupplier);
-  $("refreshButton").addEventListener("click",async()=>{const b=$("refreshButton"),label=b.textContent;b.disabled=true;b.textContent="Refreshing…";try{await loadPortalData()}finally{b.disabled=false;b.textContent=label}});
+  $("refreshButton").addEventListener("click",async()=>{const b=$("refreshButton"),label=b.textContent;b.disabled=true;b.textContent="Refreshing…";try{$("quotationForm").reset();$("deliveryCost").value="0";$("alternativeProposalForm").reset();$("alternativeProposalCard").classList.add("hidden");updateTotals();await loadPortalData();clearMessage();}finally{b.disabled=false;b.textContent=label}});
   $("quotationForm").addEventListener("submit", submitQuotation);
   $("alternativeProposalForm").addEventListener("submit", submitAlternativeProposal);
   $("cancelAlternativeButton").addEventListener("click", () => {
